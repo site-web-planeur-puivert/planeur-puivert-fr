@@ -25,7 +25,7 @@ window.createMemberHub = ({api,go,account,allowed}) => {
     const target=k==='account'?id('myAccount'):source(k);
     if(target&&!target.hidden&&!target.disabled&&allowed(k))target.click();
   };
-  let uid=null,epoch=0,controller,selected=[],notices=[],issues=[],profile='',day='';
+  let uid=null,epoch=0,selected=[],notices=[],issues=[],day='';
   const get=(k,f)=>{try{return JSON.parse(localStorage.getItem('puivert.hub.'+uid+'.'+k))??f}catch{return f}};
   const set=(k,v)=>{try{localStorage.setItem('puivert.hub.'+uid+'.'+k,JSON.stringify(v))}catch{}};
   const bar=make('div',home,'hub-head'),identity=make('div',bar,'hub-identity');
@@ -59,54 +59,12 @@ window.createMemberHub = ({api,go,account,allowed}) => {
       selected=choices.filter(b=>b.checked).map(b=>b.value);set('pins',selected);paintPins();panel.close();
     },'btn primary');panel.showModal();
   });
-  const refresh=btn(controls,'↻ Actualiser',()=>go('memberhome'));
-  const stats=make('div',home,'hub-stats'),alerts=make('div',home,'hub-alerts');
+  const alerts=make('div',home,'hub-alerts');
   alerts.setAttribute('aria-live','polite');
-  const weather=make('details',home,'hub-weather'),summary=make('summary',weather);
-  const wxBody=make('div',weather,'hub-wx-body');
-  // The six club panels stay in their original containers.
   const personal=home.querySelector('.member-personal-summary');
-  const schedule=make('div',personal,'air-schedule');
-  personal.querySelector('h3').after(schedule);
-  const top=make('div',schedule,'air-top');
-  const month=make('h3',top);
-  const arrows=make('div',top,'air-arrows');
-  const prev=btn(arrows,'‹',()=>shift(-1),'air-step');
-  const nextWeek=btn(arrows,'›',()=>shift(1),'air-step');
-  prev.setAttribute('aria-label','Semaine précédente');nextWeek.setAttribute('aria-label','Semaine suivante');
-  const week=make('div',schedule,'air-week');
-  const upcoming=btn(schedule,'',()=>go('presence',nextDate||dateKey()),'air-next');
-  const caption=make('small',upcoming),when=make('strong',upcoming);
-  make('span',upcoming,'air-arrow','↗').setAttribute('aria-hidden','true');
-  let offset=0,nextDate='',periods=[];
-  const local=(d,opts)=>d.toLocaleDateString('fr-FR',{...opts,timeZone:'Europe/Paris'});
-  function shift(delta){
-    offset=Math.max(0,Math.min(51,offset+delta));prev.disabled=offset===0;nextWeek.disabled=offset===51;
-    const today=dateKey(),start=new Date(today+'T12:00:00Z');
-    const days=Array.from({length:7},(_,i)=>new Date(start.getTime()+(offset*7+i)*86400000));
-    const a=local(days[0],{month:'long'}),b=local(days[6],{month:'long'});
-    month.textContent=(a===b?a:a+' – '+b)+' '+days[6].getUTCFullYear();
-    week.replaceChildren();
-    for(const d of days){
-      const key=d.toISOString().slice(0,10),mine=periods.some(p=>p.start<=key&&key<=p.end)||nextDate===key;
-      const dayButton=btn(week,'',()=>go('presence',key),'air-day');
-      make('span',dayButton,'',local(d,{weekday:'short'}).replace('.',''));
-      make('b',dayButton,'',String(d.getUTCDate()));
-      dayButton.setAttribute('aria-label',local(d,{dateStyle:'full'})+(mine?' · Présence prévue':'')+' · Ouvrir Clic Clac');
-      if(key===today)dayButton.setAttribute('aria-current','date');
-      if(mine)dayButton.dataset.present='yes';
-    }
-  }
-  function updateNext(value){
-    nextDate=value||'';
-    caption.textContent=nextDate?'Ma prochaine présence':'Clic Clac';
-    when.textContent=nextDate===dateKey()?'Aujourd’hui':nextDate?local(new Date(nextDate+'T12:00:00Z'),{weekday:'long',day:'numeric',month:'long'}):'Planifier ma venue';
-    shift(0);
-  }
   const booking=make('div',personal,'hub-booking');
   home.classList.add('club-home');
   home.prepend(bar,id('puBrief'),alerts,favorites);
-  updateNext('');
   function paintPins(){
     favorites.replaceChildren();
     for(const k of selected)if(Object.hasOwn(names,k)&&allowed(k)&&(k==='account'||source(k)&&!source(k).hidden))
@@ -128,91 +86,43 @@ window.createMemberHub = ({api,go,account,allowed}) => {
     count('memberhome',unread+issues.filter(x=>x.tone!=='ok').length);
   }
   function add(text,open,tone){issues.push({text,open,tone});notify()}
-  function metric(k,label){
-    const tile=btn(stats,'',()=>navigate(k),'hub-metric');
-    make('small',tile,'',label);const value=make('strong',tile,'','…'),desc=make('span',tile,'','Chargement');
-    return (v,d,open)=>{value.textContent=v;desc.textContent=d;if(open)tile.onclick=open};
-  }
   function reset(){
-    epoch++;controller?.abort();if(panel.open)panel.close();panel.replaceChildren();
+    epoch++;if(panel.open)panel.close();panel.replaceChildren();
     for(const k of Object.keys(names))count(k,0);
-    periods=[];offset=0;updateNext('');
-    for(const el of [stats,alerts,favorites,meta,greeting,wxBody,summary,booking])el.replaceChildren();
-    selected=[];notices=[];issues=[];uid=null;applyTheme(false);weather.open=false;
-    for(const el of document.querySelectorAll('#puActions button,#puTools button'))el.style.removeProperty('order');
+    for(const el of [alerts,favorites,meta,greeting,booking])el.replaceChildren();
+    selected=[];notices=[];issues=[];uid=null;applyTheme(false);
+    for(const el of document.querySelectorAll('#puActions button'))el.style.removeProperty('order');
   }
   function identify(u,first){
     if(uid!==u.id){reset();uid=u.id;const pins=get('pins',[]);selected=Array.isArray(pins)?pins.slice(0,5):[];applyTheme(get('night',false)===true)}
     const roles=u.roles||[];
-    profile=u.is_admin?'Administration':roles.includes('instructeur')?'Instructeur':roles.includes('remorqueur')?'Pilote remorqueur':
-      roles.includes('responsable_securite')?'Sécurité des vols':roles.includes('pilote_vi')?'Pilote VI':roles.includes('pilote_brevete')?'Pilote breveté':
-      roles.includes('eleve_solo')?'Élève solo':roles.includes('eleve')?'Élève':'Membre';
     greeting.textContent=first?'Bonjour, '+first:'Bonjour';
     meta.textContent=new Date().toLocaleDateString('fr-FR',{timeZone:'Europe/Paris',weekday:'long',day:'numeric',month:'long'});
     paintPins();
-    const priority=u.is_admin||roles.some(k=>['responsable_plateforme','instructeur','remorqueur'].includes(k));
-    if(id('boardHomeShortcut'))id('boardHomeShortcut').style.order=priority?'-1':'0';
     if(id('towDayHome'))id('towDayHome').style.order=roles.includes('remorqueur')?'-4':'-2';
     if(id('myFlightsHome411'))id('myFlightsHome411').style.order='-3';
-    const tools=id('puTools');
-    if(tools)for(const b of tools.children)b.style.order=(!u.is_admin&&roles.some(k=>['eleve','eleve_solo'].includes(k))&&b.textContent.includes('Documents'))||
-      (roles.includes('responsable_securite')&&b.textContent.includes('REX'))||(roles.includes('pilote_vi')&&b.textContent.includes('découverte'))?'-1':'0';
-  }
-  function showWeather(data){
-    const rows=data.tables?.find(t=>t.some(row=>row.some(c=>c.text?.trim())));
-    if(!rows)throw Error('Prévisions manquantes');
-    summary.textContent='Météo de Puivert · Prévisions horaires'+(data.briefing?' · '+data.briefing:' · date à vérifier');
-    const wrap=make('div',wxBody,'hub-wx-scroll');wrap.tabIndex=0;
-    const table=make('table',wrap);table.setAttribute('aria-label','Prévisions horaires de Puivert');
-    for(const [i,row] of rows.entries()){
-      const tr=make('tr',table);
-      for(const [j,cell] of row.entries())make(i&&j?'td':'th',tr,'',cell.text||'—');
-    }
-    make('p',wxBody,'hint','Source : briefing du club. Vérifiez la date et les sources aéronautiques officielles avant le vol.');
-    btn(wxBody,'Ouvrir le briefing complet',()=>navigate('meteo'));
   }
   async function load(data){
     if(uid==null||home.hidden||lib.hidden)return;
-    const token=++epoch;controller?.abort();controller=new AbortController();
+    const token=++epoch;
     const current=()=>token===epoch&&uid===account()?.id;
-    const date=day=dateKey();stats.replaceChildren();issues=[];notices=data.notices||[];notify();paintPins();
-    refresh.disabled=true;
-    const people=metric('clicclac','Pilotes inscrits'),presence=metric('clicclac','Ma prochaine présence');
+    const date=day=dateKey();issues=[];notices=data.notices||[];notify();paintPins();
     const board=allowed('board'),mechanics=allowed('mechanics');
-    const planes=board||mechanics?metric(mechanics?'mechanics':'board','Machines en service'):null;
-    const flights=board?metric('board','Vols terminés'):null;
-    periods=data.presences||[];
-    const days=periods.filter(p=>p.end>=date).map(p=>p.start<date?date:p.start).sort();
     const stay=(data.stays||[]).find(x=>x.end>date);
     booking.replaceChildren();
     if(stay)btn(booking,'Chambre '+stay.room+' réservée · '+fmt(stay.start)+' – '+fmt(stay.end),()=>go('room',stay),'hub-alert ok');
-    const next=()=>{updateNext(days[0]);presence(days[0]===date?'Aujourd’hui':days[0]?fmt(days[0]):'À prévoir',days[0]?'Voir dans Clic Clac':'Je m’inscris',()=>go('presence',days[0]||date));};
-    next();
-    const missing=fn=>fn?.('—','Données indisponibles');
     const jobs=[];
     const request=(action,params,success,fail)=>jobs.push(api(action,params).then(x=>{if(current())success(x)}).catch(()=>{if(current())fail()}));
-    request('cc_get',{date,month:date.slice(0,7)},d=>{
-      const waiting=new Set((d.waiting||[]).map(String));
-      const pilots=d.people.filter(p=>p.present&&!waiting.has(String(p.id))&&p.roles.some(r=>['pilote_brevete','pilote_vi','eleve_solo','eleve','instructeur','remorqueur'].includes(r)));
-      const instructors=pilots.filter(p=>p.roles.includes('instructeur')).length;
-      people(pilots.length,instructors+' instructeur'+(instructors>1?'s':'')+' · hors attente');
-      if(d.self?.present&&!waiting.has(String(d.self.id))){days.unshift(date);next()}
-    },()=>missing(people));
     count('mechanics',0);count('board',0);count('flightlog',0);
-    if(planes)request(board?'board_list':'mechanics_list',{date},d=>{
-      if(flights){
-        const real=d.rows.filter(r=>!r.demo&&r.departure);
-        flights(real.filter(r=>r.arrival).length,real.filter(r=>!r.arrival).length+' en vol');
-      }
+    if(board||mechanics)request(board?'board_list':'mechanics_list',{date},d=>{
       const fleet=window.ppqActiveAircraft(d).filter(m=>m.active&&m.category!=='MATERIEL');
-      if(!d.unavailable||!fleet.length){missing(planes);return}
+      if(!d.unavailable||!fleet.length)return;
       const blocked=fleet.filter(m=>d.unavailable[m.reg]).map(m=>m.reg);
-      planes(fleet.length-blocked.length,(Array.isArray(d.fleet)?'Sur ':'Parc de référence · ')+fleet.length+' · '+blocked.length+' à l’arrêt');
       if(blocked.length){
         const dest=mechanics?'mechanics':'board';count(dest,blocked.length);
         add(blocked.length>2?blocked.length+' machines indisponibles':'Indisponible'+(blocked.length>1?'s':'')+' · '+blocked.join(', '),()=>navigate(dest),'danger');
       }
-    },()=>{missing(planes);missing(flights)});
+    },()=>add('Disponibilité des machines à vérifier',()=>navigate(mechanics?'mechanics':'board'),'warning'));
     request('my_flights_list',{date},d=>{
       const incomplete=d.rows.filter(r=>!r.type||r.type==='non renseigné'||!r.launch||!Number(r.pilot_id)||
         (['Instruction','À deux'].includes(r.type)&&!Number(r.second_id))||(r.type==='VI'&&!Number(r.vi_id))||(r.type==='VI perso'&&!r.passenger));
@@ -221,14 +131,7 @@ window.createMemberHub = ({api,go,account,allowed}) => {
         add(incomplete.length+' vol'+(incomplete.length>1?'s':'')+' à compléter',()=>go('mine',date),'info');
       }
     },()=>add('Mes vols · réessayer',()=>go('memberhome'),'info'));
-    wxBody.replaceChildren();summary.textContent='Météo de Puivert · Chargement…';
-    const signal=controller.signal;
-    const timer=setTimeout(()=>{if(current())controller.abort()},16000);
-    fetch('meteo.php?source=meteotable&v='+Math.floor(Date.now()/900000),{signal,cache:'no-store'})
-      .then(r=>{if(!r.ok)throw Error();return r.json()}).then(d=>{if(current())showWeather(d)})
-      .catch(()=>{if(current()){summary.textContent='Météo de Puivert · Prévisions indisponibles';btn(wxBody,'Ouvrir la météo',()=>navigate('meteo'))}})
-      .finally(()=>clearTimeout(timer));
-    await Promise.allSettled(jobs);if(current())refresh.disabled=false;
+    await Promise.allSettled(jobs);
   }
   document.addEventListener('visibilitychange',()=>{
     if(!document.hidden&&uid&&!lib.hidden&&!home.hidden&&!lib.classList.contains('ppq-board-open')&&day&&day!==dateKey()){
