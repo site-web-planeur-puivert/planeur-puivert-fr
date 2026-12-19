@@ -3129,7 +3129,7 @@ html.ppq-checkout-mobile main{padding-top:0!important;padding-bottom:0!important
 <script id="ppq-workspace-experiment-398-script">
 (()=>{
  const lib=document.getElementById('libSection'),nav=document.getElementById('adminNav');if(!lib||!nav)return;
- const groups=[['Mon activité',['memberhome','clicclac','meteo','flightlog','documents','annuaire']],['Opérations',['board','bookings','mechanics','rex']],['Vie du club',['stages','rooms','meals','billing','news','blackbook']],['Administration',['users','activity','siteeditor','webmastersetup']]];
+ const groups=[['Vols',['memberhome','clicclac','meteo','board','flightlog']],['Opérations',['mechanics','bookings','rex']],['Vie du club',['documents','annuaire','stages','rooms','meals','news','blackbook']],['Administration',['users','billing','activity','siteeditor','webmastersetup']]];
  const labels=groups.map(([name],i)=>{const p=document.createElement('p');p.className='ppq-workspace-group';p.textContent=name;p.hidden=true;p.style.order=String(i*100);nav.append(p);return p});
  const actions=lib.querySelector('.member-account-buttons'),toggle=document.createElement('button');toggle.type='button';toggle.id='ppqWorkspaceExpand';toggle.setAttribute('aria-pressed','false');toggle.textContent='⤢  Agrandir';if(actions)actions.prepend(toggle);
  toggle.addEventListener('click',()=>{const wide=lib.classList.toggle('ppq-wide-content');toggle.setAttribute('aria-pressed',String(wide));toggle.textContent=wide?'⤡  Menu complet':'⤢  Agrandir';});
@@ -3143,7 +3143,7 @@ html.ppq-checkout-mobile main{padding-top:0!important;padding-bottom:0!important
   const widest=Math.max(88,...visible.map(b=>b.getBoundingClientRect().width));
   const fit=Math.max(1,Math.floor((available+gap)/(widest+gap)));
   const rows=Math.ceil(visible.length/fit),cols=Math.ceil(visible.length/rows);
-  expanded=false;nav.style.setProperty('--nav-cell',Math.max(0,Math.floor((available-gap*(cols-1))/cols*100)/100)+'px');
+  expanded=true;nav.style.setProperty('--nav-cell',Math.max(0,Math.floor((available-gap*(cols-1))/cols*100)/100)+'px');
  }
  lib.classList.toggle('ppq-workspace-expanded',expanded);
  if(!expanded){lib.classList.remove('ppq-wide-content');toggle.setAttribute('aria-pressed','false');toggle.textContent='⤢  Agrandir';labels.forEach(p=>{if(!p.hidden)p.hidden=true;});return;}
@@ -3853,6 +3853,143 @@ html body:not(#ppq0):not(#ppq1):not(#ppq2):not(#ppq3):not(#ppq4):not(#ppq5):not(
 html body:not(#ppq0):not(#ppq1):not(#ppq2):not(#ppq3):not(#ppq4):not(#ppq5):not(#ppq6) #ppqBoardPage .board-shell420 .board-filter420 :is(#boardAircraftFilter,.member-picker-trigger){grid-area:1/1!important;width:100%!important;flex:none!important}
 
 html body:not(#ppq0):not(#ppq1):not(#ppq2):not(#ppq3):not(#ppq4):not(#ppq5):not(#ppq6) #ppqBoardPage .board-shell420 .board-filter420 .member-picker{width:100%!important;max-width:260px!important}
-html body:not(#ppq0):not(#ppq1):not(#ppq2):not(#ppq3):not(#ppq4):not(#ppq5):not(#ppq6) #ppqBoardPage .board-shell420 .board-date-group413{height:40px!important}#ppqBoardPage.ppq-board-ghost{display:block!important;height:0!important;min-height:0!important;padding:0!important;margin:0!important;overflow:visible!important}#ppqBoardPage.ppq-board-ghost>:not(#boardPanel),#ppqBoardPage.ppq-board-ghost #boardPanel>:not(#boardEditDialog){display:none!important}#flightLogRoot tr.log-edit{cursor:pointer}#flightLogRoot tr.log-edit:hover td{background:var(--md-primary-container)}#flightLogRoot tr.log-edit:focus-visible{outline:2px solid var(--md-primary);outline-offset:-2px}</style></body></html>
+html body:not(#ppq0):not(#ppq1):not(#ppq2):not(#ppq3):not(#ppq4):not(#ppq5):not(#ppq6) #ppqBoardPage .board-shell420 .board-date-group413{height:40px!important}#ppqBoardPage.ppq-board-ghost{display:block!important;height:0!important;min-height:0!important;padding:0!important;margin:0!important;overflow:visible!important}#ppqBoardPage.ppq-board-ghost>:not(#boardPanel),#ppqBoardPage.ppq-board-ghost #boardPanel>:not(#boardEditDialog){display:none!important}#flightLogRoot tr.log-edit{cursor:pointer}#flightLogRoot tr.log-edit:hover td{background:var(--md-primary-container)}#flightLogRoot tr.log-edit:focus-visible{outline:2px solid var(--md-primary);outline-offset:-2px}</style><style id="puivert-member-home">
+#libSection #workspace #memberHome.pu-home:not([hidden]){
+ display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:16px!important;
+ align-items:stretch!important;grid-auto-rows:auto!important;width:100%;margin:0;min-width:0;
+}
+#libSection #workspace #memberHome.pu-home>:is(.member-top-grid,.member-columns):not([hidden]){display:contents!important}
+#libSection #workspace #memberHome.pu-home .admin-surface:not([hidden]){
+ grid-column:auto!important;grid-row:auto!important;display:flex;flex-direction:column;gap:10px;
+ padding:17px!important;margin:0!important;min-width:0;width:100%!important;max-width:none!important;
+ min-height:0!important;height:auto!important;max-height:none!important;align-self:stretch!important;
+ border:1px solid var(--md-outline-variant);border-radius:18px;background:var(--md-surface);
+ box-shadow:0 4px 16px #17365b08;box-sizing:border-box;overflow-wrap:anywhere
+}
+#libSection #workspace #memberHome.pu-home :is(#memberSafety,#memberInfo,#memberStages,.personal-summary-scroll,.home-document-preview){
+ contain:none!important;flex:0 1 auto!important;max-height:255px!important;overflow:auto;min-height:0!important;scrollbar-width:thin
+}
+#libSection #workspace #memberHome.pu-home .admin-surface h3{margin:0!important;letter-spacing:-.02em;font-size:1.04rem;line-height:1.3}
+#memberHome.pu-home .admin-surface h3:before{content:"";display:inline-block;width:4px;height:.9em;vertical-align:-.04em;border-radius:4px;margin-right:9px;background:var(--md-primary)}
+#libSection #workspace #memberHome.pu-home .pu-safety{order:1;border-color:color-mix(in srgb,#e59837 48%,var(--md-outline-variant))}
+#memberHome.pu-home .pu-safety h3:before{background:#e59837}
+#memberHome.pu-home .pu-safety .poll-card{border-radius:12px;padding:12px;text-align:left;width:100%}
+#memberHome.pu-home .pu-safety .poll-card:hover{border-color:var(--md-primary)}
+#memberHome.pu-home #sharedClubCalendar{order:2}
+#memberHome.pu-home .member-columns>section:last-child{order:3}
+#memberHome.pu-home .member-personal-summary{order:4}
+#memberHome.pu-home .member-limited:not(.member-personal-summary){order:5}
+#memberHome.pu-home #memberLoadStatus{grid-column:1/-1;order:0}
+#memberHome.pu-home #memberLoadStatus:empty{display:none}
+#memberHome.pu-home #memberAllDocuments{margin-top:auto}
+#memberHome #puBrief{grid-column:1/-1;order:-2;position:relative;isolation:isolate;overflow:hidden;padding:20px;border-radius:20px;background:linear-gradient(112deg,#103458,#126784);color:#fff}
+#puBrief .pu-sky{position:absolute;z-index:-1;right:0;top:0;width:55%;height:100px;pointer-events:none}
+#memberHome #puBrief h2{color:white;font-size:clamp(1.35rem,2.1vw,1.9rem);line-height:1.2;letter-spacing:-.035em;margin:4px 0 16px}
+#puBrief .pu-date{font-size:.76rem;font-weight:600;letter-spacing:.045em;color:#d4f1ff}
+#puActions{display:flex;flex-wrap:wrap;gap:9px}
+#libSection #workspace #memberHome #puActions>button:not([hidden]){
+ display:flex!important;flex:1 1 121px;flex-direction:column!important;align-items:flex-start!important;
+ justify-content:flex-start;gap:5px;width:auto!important;min-width:0;min-height:96px;height:auto;
+ background:#fff!important;color:#133554!important;border:1px solid #fff8;border-radius:13px;
+ margin:0!important;padding:11px!important;box-sizing:border-box;font:inherit;line-height:1.2;text-align:left;
+ white-space:normal;cursor:pointer;box-shadow:none;overflow-wrap:anywhere
+}
+#libSection #workspace #memberHome #puActions>button[hidden]{display:none!important}
+#libSection #workspace #memberHome #puActions>button.pu-today:not([hidden]){background:#c9f5e7!important;color:#084c46!important}
+#libSection #workspace #memberHome #puActions>button:not([hidden]):hover{background:#e1f3ff!important}
+#memberHome #puActions>button:focus-visible{outline:3px solid #ffcc70;outline-offset:2px}
+#puActions svg{height:22px;width:22px;margin-bottom:3px;color:inherit}
+#memberHome #puActions strong{font-size:.96rem;font-weight:720;color:inherit}
+#memberHome #puActions small{font-size:.77rem;line-height:1.3;color:inherit;opacity:.82}
+#libSection #workspace #memberHome #puTools{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px;order:-1}
+#libSection #workspace #memberHome #puTools:empty{display:none}
+#puTools button{display:inline-flex;align-items:center;gap:7px;min-height:40px;padding:8px 14px;border:1px solid var(--md-outline-variant);background:var(--md-surface);color:var(--md-primary);border-radius:12px;font:inherit;font-weight:600;font-size:.86rem;cursor:pointer}
+#puTools button:hover{background:var(--md-primary-container)}
+#puTools svg{width:18px;height:18px}
+@media(max-width:1210px){
+ #libSection #workspace #memberHome.pu-home:not([hidden]){grid-template-columns:repeat(2,minmax(0,1fr))!important}
+}
+@media(min-width:741px) and (max-width:1250px){
+ #libSection #workspace #memberHome #puActions>button:not([hidden]){flex:1 1 22%}
+}
+@media(max-width:740px){
+ #libSection #workspace #memberHome.pu-home:not([hidden]){grid-template-columns:minmax(0,1fr)!important;gap:12px!important}
+ #memberHome #puBrief{padding:14px;border-radius:16px}
+ #puBrief .pu-sky{width:40%;height:76px}
+ #puBrief .pu-date{font-size:.7rem;letter-spacing:0}
+ #puActions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+ #libSection #workspace #memberHome #puActions>button:not([hidden]){padding:10px!important;min-height:0;gap:4px}
+ #puActions>button:nth-child(odd of :not([hidden])):nth-last-child(1 of :not([hidden])){grid-column:1/-1}
+ #puActions svg{width:19px;height:19px}
+ #puTools button{flex:1 1 auto;justify-content:center;min-height:44px}
+ #memberHome.pu-home .member-personal-summary{order:3}
+}
+</style>
+<script id="puivert-member-actions">
+(()=>{
+ const byId=id=>document.getElementById(id);
+ const home=byId('memberHome'),nav=byId('adminNav');
+ if(!home||!nav)return;
+ const brief=document.createElement('section');
+ brief.id='puBrief';
+ brief.setAttribute('aria-labelledby','puTitle');
+ brief.innerHTML='<svg class="pu-sky" viewBox="0 0 480 100" preserveAspectRatio="xMaxYMid slice" aria-hidden="true"><path fill="#ffffff15" d="M0 100 130 40 170 63 240 24 303 72 398 36 480 62V100Z"/><path fill="#ffffff18" d="M90 100 200 65 270 85 410 42 480 80V100Z"/><path fill="#fff" transform="translate(386 36) rotate(-17)" d="M-78 3 -77 0 -7 -5Q0 -30 5 -5L77 0 78 3 4 1 1 25 15 28 15 30 -15 30 -15 28 -2 25 -5 1Z"/></svg><div class="pu-date"></div><h2 id="puTitle">Ma journée de vol</h2><div id="puActions"></div>';
+ const tools=document.createElement('div');tools.id='puTools';
+ home.prepend(brief,tools);
+ home.classList.add('pu-home');
+ byId('mechanicsReport').closest('section').classList.add('pu-safety');
+ const date=new Intl.DateTimeFormat('fr-FR',{weekday:'long',day:'numeric',month:'long',timeZone:'Europe/Paris'});
+ const showDate=()=>brief.querySelector('.pu-date').textContent='LFNW · '+date.format(new Date());
+ showDate();document.addEventListener('visibilitychange',showDate);
+ const actions=byId('puActions');
+ const paths={
+  clicclac:'M3 5h18v16H3zM7 3v4m10-4v4M3 10h18M8 15l3 3 5-5',
+  meteo:'M6 19a4 4 0 1 1 0-8A6 6 0 0 1 17.5 13 3 3 0 0 1 18 19ZM14 5a4 4 0 0 1 6 5M18 2v1m4 2-1 1',
+  board:'M4 3h16v18H4zM4 9h16M4 15h16M10 9v12',
+  flightlog:'M12 6Q8 3 2 4v15q6-1 10 2 4-3 10-2V4Q16 3 12 6v15',
+  mine:'M2 12l8-4 1-5q1-2 2 0l1 5 8 4v2l-8-2-1 6 3 2v1l-4-1-4 1v-1l3-2-1-6-8 2Z',
+  tow:'M21 13a9 9 0 1 1-18 0 9 9 0 0 1 18 0M9 2h6m-3 6v5l4 2',
+  documents:'M5 3h10l4 4v14H5zM9 11h6m-6 4h6'
+ };
+ const source=k=>nav.querySelector('[data-admin-tab="'+k+'"]');
+ function tile(b,key,title,detail){
+  b.replaceChildren();
+  const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+  svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');
+  svg.innerHTML='<path fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" d="'+paths[key]+'"/>';
+  const label=document.createElement('strong'),sub=document.createElement('small');
+  label.textContent=title;sub.textContent=detail;b.append(svg,label,sub);actions.append(b);
+ }
+ function link(src){
+  const b=document.createElement('button');b.type='button';
+  b.onclick=()=>{if(!src.hidden&&!src.disabled)src.click()};
+  return b;
+ }
+ for(const [id,k,title,detail] of [['myFlightsHome411','mine','Mes vols','Compléter mes vols'],['towDayHome','tow','Centièmes','Saisir les temps du jour']]){
+  const b=byId(id);if(b){b.classList.add('pu-today');tile(b,k,title,detail)}
+ }
+ const links=[];
+ for(const [k,title,detail] of [['clicclac','Clic Clac','Gérer mes présences'],['meteo','Météo','Préparer mon vol'],['board','Planche de vol','Distribution et suivi · Test'],['flightlog','Carnet de vol','Consulter mes vols']]){
+  const src=source(k);if(!src)continue;
+  const b=k==='board'?byId('boardHomeShortcut'):link(src);
+  if(!b)continue;
+  tile(b,k,title,detail);
+  if(k!=='board')links.push([b,src]);
+ }
+ for(const [k,title] of [['mechanics','Mécanique'],['bookings','Vols découverte'],['rex','Gestion des REX'],['rooms','Chambres'],['meals','Repas'],['documents','Documents'],['annuaire','Annuaire']]){
+  const src=source(k);if(!src)continue;
+  const b=link(src),icon=src.querySelector('svg');
+  if(icon)b.append(icon.cloneNode(true));
+  b.append(title);tools.append(b);links.push([b,src]);
+ }
+ function sync(){
+  for(const [b,src] of links)if(b.hidden!==src.hidden)b.hidden=src.hidden;
+  tools.style.setProperty('display',tools.querySelector('button:not([hidden])')?'flex':'none','important');
+ }
+ new MutationObserver(sync).observe(nav,{subtree:true,attributes:true,attributeFilter:['hidden']});
+ sync();
+})();
+</script>
+</body></html>
 
 
