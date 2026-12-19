@@ -91,21 +91,11 @@ window.createMemberHub = ({api,go,account,allowed}) => {
     const token=++epoch;
     const current=()=>token===epoch&&uid===account()?.id;
     const date=day=dateKey();alerts.replaceChildren();paintPins();
-    const board=allowed('board'),mechanics=allowed('mechanics');
     const stay=(data.stays||[]).find(x=>x.end>date);
     booking.replaceChildren();
     if(stay)btn(booking,'Chambre '+stay.room+' réservée · '+fmt(stay.start)+' – '+fmt(stay.end),()=>go('room',stay),'hub-alert ok');
     const jobs=[];
     const request=(action,params,success,fail)=>jobs.push(api(action,params).then(x=>{if(current())success(x)}).catch(()=>{if(current())fail()}));
-    if(board||mechanics)request(board?'board_list':'mechanics_list',{date},d=>{
-      const fleet=window.ppqActiveAircraft(d).filter(m=>m.active&&m.category!=='MATERIEL');
-      if(!d.unavailable||!fleet.length)return;
-      const blocked=fleet.filter(m=>d.unavailable[m.reg]).map(m=>m.reg);
-      if(blocked.length){
-        const dest=mechanics?'mechanics':'board';
-        add(blocked.length>2?blocked.length+' machines indisponibles':'Indisponible'+(blocked.length>1?'s':'')+' · '+blocked.join(', '),()=>navigate(dest),'danger');
-      }
-    },()=>add('Disponibilité des machines à vérifier',()=>navigate(mechanics?'mechanics':'board'),'warning'));
     request('my_flights_list',{date},d=>{
       const incomplete=d.rows.filter(r=>!r.type||r.type==='non renseigné'||!r.launch||!Number(r.pilot_id)||
         (['Instruction','À deux'].includes(r.type)&&!Number(r.second_id))||(r.type==='VI'&&!Number(r.vi_id))||(r.type==='VI perso'&&!r.passenger));

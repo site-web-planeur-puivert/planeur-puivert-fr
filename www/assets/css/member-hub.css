@@ -213,7 +213,6 @@ body.hub-night-nav :is(#ppqPhoneDrawer,#ppqPhoneBar){background:var(--md-surface
 }
 
 #memberHome.club-home #puBrief:not(:has(#puActions>button:not([hidden]))){display:none!important}
-#libSection #workspace #memberHome.club-home .home-document-card{display:flex;flex-direction:column;align-items:flex-start;gap:3px;padding:9px 0;margin:0;border:0;border-bottom:1px solid var(--club-edge);border-radius:0}
-#memberHome.club-home .home-document-card:last-child{border-bottom:0!important}
+#libSection #workspace #memberHome.club-home .home-document-card{display:flex;flex-direction:column;align-items:flex-start;gap:3px;padding:9px 12px;margin:0;border:1px solid var(--club-edge);border-radius:12px;background:var(--md-surface)}
 #memberHome.club-home .home-document-title{text-align:left;overflow-wrap:anywhere;white-space:normal}
 #memberHome.club-home .home-document-title:hover{text-decoration:underline}
