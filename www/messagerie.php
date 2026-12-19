@@ -22,14 +22,15 @@ function ppqMsgDoc($db,$id,$viewer){
   'available'=>categoryVisible($c,$viewer)&&empty($d['youtube_id'])];
 }
 // Messages visibles par un membre : ceux envoyés après sa dernière suppression de la conversation.
-function ppqMsgVisible($t,$uid){$c=(int)($t['cleared'][(string)$uid]??0);return array_values(array_filter($t['messages'],fn($x)=>(int)$x['id']>$c));}
-function ppqMsgUnreadIn($t,$uid){$read=(int)($t['read'][(string)$uid]??0);$n=0;foreach(ppqMsgVisible($t,$uid) as $x)if((int)$x['id']>$read&&(int)$x['from']!==$uid&&(int)$x['from']!==0)$n++;return $n;}
+function ppqMsgVisible($t,$uid){$c=(int)($t['cleared'][(string)$uid]??0);return array_values(array_filter($t['messages'],fn($x)=>(int)$x['id']>$c&&empty($x['hidden_for'][(string)$uid])));}
+function ppqMsgUnreadIn($t,$uid){$read=(int)($t['read'][(string)$uid]??0);$n=0;foreach(ppqMsgVisible($t,$uid) as $x)if((int)$x['id']>$read&&(int)$x['from']!==$uid&&(int)$x['from']!==0&&($x['kind']??'')!=='deleted')$n++;return $n;}
 function ppqMsgPreview($x){
  $k=$x['kind']??'text';
  if($k==='poll')return '📊 '.$x['poll']['question'];
  if($k==='request')return '🙋 '.$x['request']['title'];
  if($k==='day')return '📅 Clic Clac · '.$x['day']['date'];
  if($k==='event')return $x['text'];
+ if($k==='deleted')return 'Message supprimé';
  if(trim($x['text'])===''&&!empty($x['docs']))return '📎 '.count($x['docs']).' document'.(count($x['docs'])>1?'s':'');
  return mb_substr($x['text'],0,140);
 }
@@ -51,7 +52,7 @@ function ppqMsgThread($db,$t,$uid,$full){
     $o['poll']=['question'=>$p['question'],'options'=>$p['options'],'multi'=>!empty($p['multi']),'closed'=>!empty($p['closed']),
      'counts'=>$counts,'voters'=>array_map(fn($i)=>$voters[$i]??[],array_keys($counts)),'mine'=>$votes[(string)$uid]??[],'total'=>count($votes)];}
    if($k==='day')$o['day']=$x['day'];
-   if($k==='request'){$r=$x['request'];$o['request']=['title'=>$r['title'],'date'=>$r['date'],'time'=>$r['time'],'slots'=>(int)$r['slots'],'note'=>$r['note'],
+   if($k==='request'){$r=$x['request'];$o['request']=['role'=>(string)($r['role']??''),'can'=>($r['role']??'')===''||(function_exists('ccAllowed')&&$viewer&&in_array($r['role'],ccAllowed($viewer),true)),'title'=>$r['title'],'date'=>$r['date'],'time'=>$r['time'],'slots'=>(int)$r['slots'],'note'=>$r['note'],
     'closed'=>!empty($r['closed']),'signups'=>array_map(fn($id)=>['id'=>(int)$id,'name'=>$nm($id)],$r['signups']),'mine'=>in_array($uid,$r['signups'],true)];}
    $out['messages'][]=$o;
   }
@@ -74,7 +75,10 @@ function ppqMsgAppend(&$t,$from,$fields){
  $t['messages'][]=$fields+['id'=>$t['seq'],'from'=>$from,'kind'=>'text','text'=>'','docs'=>[],'at'=>$now];
  $t['updated']=$now;$t['rev']=(int)($t['rev']??0)+1;$t['hidden']=[];if($from)$t['read'][(string)$from]=$t['seq'];
 }
-function ppqMessages(&$db,$a,$u){
+function ppqMsgCc(&$db,$u,$admin,$day,$role,$on){
+ $old=$_POST;try{$_POST=['date'=>$day,'role'=>$role,'on'=>$on];ccActions($db,'cc_role',$u,$admin);}finally{$_POST=$old;}
+}
+function ppqMessagesRun(&$db,$a,$u,$admin=false){
  if(!ppqMsgEligible($u)&&empty($u['is_admin']))bad('Messagerie réservée aux membres actifs.',403);
  $uid=(int)$u['id'];$db['msg_threads']??=[];$threads=&$db['msg_threads'];$me=ppqMsgName($u);
  $find=function($id)use(&$threads,$uid){foreach($threads as $i=>$t)if($t['id']===$id&&in_array($uid,$t['members'],true))return $i;bad('Conversation introuvable.',404);};
@@ -119,6 +123,14 @@ function ppqMessages(&$db,$a,$u){
   $names=array_map(fn($id)=>ppqMsgName(findrow($db['users'],$id)),$to);
   ppqMsgAppend($t,0,['kind'=>'event','text'=>$me.' a ajouté '.implode(', ',$names)]);unset($t);return $full($i);
  }
+ // Supprimer un message : pour tous (auteur seulement) ou pour soi.
+ if($a==='msg_unsend'){
+  $i=$find(val('id',40));$mid=(int)val('msg',10);$all=val('scope',4)==='all';$t=&$threads[$i];$ok=false;
+  foreach($t['messages'] as &$x){if((int)$x['id']!==$mid||in_array($x['kind']??'text',['event','deleted'],true))continue;
+   if($all){if((int)$x['from']!==$uid)bad('Seul l’auteur peut supprimer pour tous.',403);$x=['id'=>$x['id'],'from'=>$x['from'],'kind'=>'deleted','text'=>'','docs'=>[],'at'=>$x['at']];}
+   else $x['hidden_for'][(string)$uid]=true;$ok=true;}
+  unset($x);if(!$ok)bad('Message introuvable.',404);$t['rev']=(int)($t['rev']??0)+1;unset($t);return $full($i);
+ }
  if($a==='msg_vote'||$a==='msg_signup'||$a==='msg_close'){
   $i=$find(val('id',40));$mid=(int)val('msg',10);$t=&$threads[$i];$j=null;
   foreach($t['messages'] as $k=>$x)if((int)$x['id']===$mid&&$mid>(int)($t['cleared'][(string)$uid]??0))$j=$k;
@@ -131,9 +143,17 @@ function ppqMessages(&$db,$a,$u){
    $votes=(array)$x['poll']['votes'];if($ch)$votes[(string)$uid]=$ch;else unset($votes[(string)$uid]);$x['poll']['votes']=(object)$votes;
   }else{
    if($kind!=='request')bad('Ce message n’est pas une demande.');if(!empty($x['request']['closed']))bad('Inscriptions closes.');
-   $s=array_values(array_filter($x['request']['signups'],fn($v)=>$v!==$uid));
-   if(val('on',1)==='1'){if($x['request']['slots']>0&&count($s)>=$x['request']['slots'])bad('Complet.');$s[]=$uid;}
+   $s=array_values(array_filter($x['request']['signups'],fn($v)=>$v!==$uid));$on=val('on',1)==='1';$was=in_array($uid,$x['request']['signups'],true);
+   if($on){if($x['request']['slots']>0&&count($s)>=$x['request']['slots'])bad('Complet.');$s[]=$uid;}
    $x['request']['signups']=$s;
+   // Demande de rôle : l'inscription passe par Clic Clac (mêmes contrôles que le planning).
+   $role=(string)($x['request']['role']??'');$day=(string)($x['request']['date']??'');
+   if($role!==''&&$on!==$was){
+    if(!function_exists('ccActions'))bad('Clic Clac indisponible.');
+    $has=fn()=>in_array($role,ccDayPerson($db,$day,findrow($db['users'],$uid),ccRows($db,$day)[$uid]??[])['roles'],true);
+    if($on&&!$has()){ppqMsgCc($db,$u,$admin,$day,$role,'1');$x['request']['cc_added'][(string)$uid]=true;}
+    elseif(!$on&&!empty($x['request']['cc_added'][(string)$uid])){unset($x['request']['cc_added'][(string)$uid]);if($has())ppqMsgCc($db,$u,$admin,$day,$role,'0');}
+   }
   }
   unset($x);$t['rev']=(int)($t['rev']??0)+1;unset($t);return $full($i);
  }
@@ -155,7 +175,10 @@ function ppqMessages(&$db,$a,$u){
   }else{
    $date=val('date',10,false);if($date!==''&&!dateok($date))bad('Date invalide.');$time=val('time',5,false);if($time!==''&&!preg_match('/^\d{2}:\d{2}$/D',$time))bad('Heure invalide.');
    $slots=(int)val('slots',3,false);if($slots<0||$slots>200)bad('Nombre de places invalide.');
-   $fields['request']=['title'=>val('title',200),'date'=>$date,'time'=>$time,'slots'=>$slots,'note'=>val('note',2000,false),'signups'=>[],'closed'=>false];
+   $role=val('role',40,false);$roles=['eleve','eleve_solo','pilote_brevete','instructeur','treuilleur','pilote_vi','remorqueur','responsable_plateforme','moniteur_simulateur'];
+   if($role!==''&&(!in_array($role,$roles,true)||$date===''))bad($date===''?'Choisissez le jour pour une demande de rôle.':'Rôle invalide.');
+   if($role!==''&&$date<date('Y-m-d'))bad('Le jour est passé.');
+   $fields['request']=['role'=>$role,'title'=>val('title',200),'date'=>$date,'time'=>$time,'slots'=>$slots,'note'=>val('note',2000,false),'signups'=>[],'closed'=>false];
   }
   $tid=val('thread',40,false);
   if($tid!==''){$i=$find($tid);ppqMsgRate($db,$uid,'send');}
@@ -170,4 +193,44 @@ function ppqMessages(&$db,$a,$u){
   ppqMsgAppend($t,$uid,$fields);unset($t);return $full($i);
  }
  bad('Action inconnue',404);
+}
+
+/* ---------- Chiffrement au repos ----------
+   L'objet et le contenu des messages sont chiffrés dans la base (state.json / MySQL) avec une clé
+   rangée hors du site : prive/messagerie.key (créée automatiquement au premier message, droits 600).
+   Sans cette clé, les messages sont illisibles : la sauvegarder à part. */
+function ppqMsgKeyPath(){return __DIR__.'/../prive/messagerie.key';}
+function ppqMsgKey($create){
+ static $key=null;if($key!==null)return $key;$path=ppqMsgKeyPath();
+ if(is_file($path)){$raw=base64_decode(trim((string)file_get_contents($path)),true);if($raw===false||strlen($raw)!==32)bad('Clé de messagerie illisible.',500);return $key=$raw;}
+ if(!$create)bad('Clé de messagerie introuvable (prive/messagerie.key) : les messages ne peuvent pas être lus.',500);
+ $raw=random_bytes(32);$tmp=$path.'.'.bin2hex(random_bytes(4));
+ if(@file_put_contents($tmp,base64_encode($raw)."\n",LOCK_EX)===false||!@chmod($tmp,0600)||!@rename($tmp,$path)){@unlink($tmp);bad('Impossible de créer la clé de messagerie dans prive/.',500);}
+ return $key=$raw;
+}
+function ppqMsgSeal($data,$key,$aad){
+ $plain=json_encode($data,JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR);
+ if(function_exists('sodium_crypto_aead_xchacha20poly1305_ietf_encrypt')){$n=random_bytes(24);return 's1:'.base64_encode($n.sodium_crypto_aead_xchacha20poly1305_ietf_encrypt($plain,$aad,$n,$key));}
+ $n=random_bytes(12);$tag='';$c=openssl_encrypt($plain,'aes-256-gcm',$key,OPENSSL_RAW_DATA,$n,$tag,$aad);if($c===false)bad('Chiffrement impossible.',500);return 'o1:'.base64_encode($n.$tag.$c);
+}
+function ppqMsgOpen($box,$key,$aad){
+ $raw=base64_decode(substr((string)$box,3),true);$p=false;
+ if($raw!==false&&str_starts_with($box,'s1:')&&function_exists('sodium_crypto_aead_xchacha20poly1305_ietf_decrypt')&&strlen($raw)>40)$p=sodium_crypto_aead_xchacha20poly1305_ietf_decrypt(substr($raw,24),$aad,substr($raw,0,24),$key);
+ elseif($raw!==false&&str_starts_with($box,'o1:')&&strlen($raw)>28)$p=openssl_decrypt(substr($raw,28),'aes-256-gcm',$key,OPENSSL_RAW_DATA,substr($raw,0,12),substr($raw,12,16),$aad);
+ if(!is_string($p))bad('Message illisible : la clé de messagerie ne correspond pas.',500);
+ return json_decode($p,true,512,JSON_THROW_ON_ERROR);
+}
+function ppqMessages(&$db,$a,$u,$admin=false){
+ $db['msg_threads']??=[];$enc=false;foreach($db['msg_threads'] as $t)if(isset($t['enc']))$enc=true;
+ $key=ppqMsgKey(!$enc);
+ $before=[];
+ foreach($db['msg_threads'] as &$t){
+  if(isset($t['enc'])){$d=ppqMsgOpen($t['enc'],$key,$t['id']);$before[$t['id']]=[hash('sha256',json_encode($d)),$t['enc']];$t['subject']=$d['subject'];$t['messages']=$d['messages'];unset($t['enc']);}
+ }unset($t);
+ $r=ppqMessagesRun($db,$a,$u,$admin);
+ foreach($db['msg_threads'] as &$t){
+  $d=['subject'=>$t['subject']??'','messages'=>$t['messages']??[]];$b=$before[$t['id']]??null;
+  $t['enc']=$b&&hash_equals($b[0],hash('sha256',json_encode($d)))?$b[1]:ppqMsgSeal($d,$key,$t['id']);unset($t['subject'],$t['messages']);
+ }unset($t);
+ return $r;
 }

@@ -6,6 +6,8 @@
   let draft={to:[],subject:'',text:'',docs:[]};
   const ROLE_GROUPS=[['pilote_vi','Pilotes VI'],['instructeur','Instructeurs'],['remorqueur','Remorqueurs'],['treuilleur','Treuilleurs'],
     ['pilote_brevete','Pilotes brevetés'],['eleve_solo','Élèves lâchés'],['eleve','Élèves'],['responsable_plateforme','Responsables plateforme']];
+  const CC_ROLES=[['pilote_vi','Pilote VI'],['instructeur','Instructeur'],['remorqueur','Pilote remorqueur'],['treuilleur','Treuilleur'],['pilote_brevete','Pilote breveté'],['eleve_solo','Élève lâché'],['eleve','Élève en double'],['responsable_plateforme','Responsable plateforme'],['moniteur_simulateur','Moniteur simulateur']];
+  const roleLabel=k=>(CC_ROLES.find(r=>r[0]===k)||[,k])[1];
   const nav=()=>document.querySelector('#adminNav [data-admin-tab="messages"]');
   const el=(tag,parent,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;if(parent)parent.append(e);return e;};
   const btn=(parent,text,fn,cls='btn small')=>{const b=el('button',parent,cls,text);b.type='button';b.onclick=fn;return b;};
@@ -158,9 +160,11 @@
       const d=dayKey(m.at);
       if(d!==lastDay){el('div',scroll,'msg-day',when(m.at,true));lastDay=d;lastFrom=-1;}
       if(m.kind==='event'){el('div',scroll,'msg-event',m.text);lastFrom=-1;continue;}
+      if(m.kind==='deleted'){const dr=el('div',scroll,'msg-bubble-row '+(m.from===me?'me':'them'));el('div',dr,'msg-bubble msg-deleted',m.from===me?'Vous avez supprimé ce message':'Message supprimé');lastFrom=-1;continue;}
       const self=m.from===me,gap=new Date(m.at)-lastAt>600000;
       const row=el('div',scroll,'msg-bubble-row '+(self?'me':'them')+(lastFrom===m.from&&!gap?' cont':'')+(m.kind!=='text'?' wide':''));
       if(!self&&group&&(lastFrom!==m.from||gap))el('span',row,'msg-from',m.from_name);
+      messageActions(row,t,m);
       if(m.kind==='poll')paintPoll(row,t,m);
       else if(m.kind==='request')paintRequest(row,t,m);
       else if(m.kind==='day')paintDay(row,m);
@@ -183,6 +187,20 @@
     composer(main,()=>ctx.api('msg_send',{thread:t.id,text:draft.text,docs:JSON.stringify(draft.docs.map(d=>d.id))}),t.id);
     requestAnimationFrame(()=>{scroll.scrollTop=scroll.scrollHeight});
   }
+  // Appui long (téléphone) ou clic droit (ordi) sur un message : supprimer.
+  function messageActions(row,t,m){
+    const open=()=>{const items=[];
+      if(m.from===me)items.push({icon:'🗑',label:'Supprimer pour tous',sub:'Le message est remplacé par « Message supprimé » chez chacun.',danger:true,fn:()=>act('msg_unsend',{id:t.id,msg:m.id,scope:'all'})});
+      items.push({icon:'🙈',label:'Supprimer pour moi',sub:'Les autres le gardent.',danger:m.from!==me,fn:()=>act('msg_unsend',{id:t.id,msg:m.id,scope:'me'})});
+      sheet(items,'Ce message');};
+    row.addEventListener('contextmenu',e=>{if(e.target.closest('input,textarea'))return;e.preventDefault();open();});
+    let timer=0,x0=0,y0=0;
+    row.addEventListener('touchstart',e=>{const p=e.touches[0];x0=p.clientX;y0=p.clientY;timer=setTimeout(()=>{timer=0;row.classList.add('pressed');navigator.vibrate?.(10);open();setTimeout(()=>row.classList.remove('pressed'),300);},480);},{passive:true});
+    const stop=()=>{clearTimeout(timer);timer=0};
+    row.addEventListener('touchmove',e=>{const p=e.touches[0];if(Math.abs(p.clientX-x0)>8||Math.abs(p.clientY-y0)>8)stop();},{passive:true});
+    row.addEventListener('touchend',e=>{if(!timer&&row.classList.contains('pressed'))e.preventDefault();stop();});
+    row.addEventListener('touchcancel',stop);
+  }
   async function act(action,data){try{const r=await ctx.api(action,data);current=r.thread;shell();}catch(e){fail(e)}}
   function paintPoll(row,t,m){
     const p=m.poll,c=el('div',row,'msg-card-msg');
@@ -201,7 +219,7 @@
   }
   function paintRequest(row,t,m){
     const r=m.request,c=el('div',row,'msg-card-msg');
-    el('small',c,'msg-kind','🙋 Demande'+(r.closed?' · close':''));
+    el('small',c,'msg-kind','🙋 Demande'+(r.role?' · '+roleLabel(r.role):'')+(r.closed?' · close':''));
     el('strong',c,'msg-card-title',r.title);
     if(r.date)el('span',c,'msg-card-when','📅 '+fmtDate(r.date)+(r.time?' · '+r.time.replace(':','h'):''));
     if(r.note)el('p',c,'msg-card-note',r.note);
@@ -210,7 +228,8 @@
     const acts=el('div',c,'msg-card-actions');
     if(!r.closed){
       const full=r.slots&&n>=r.slots&&!r.mine;
-      const b=btn(acts,r.mine?'Me désinscrire':full?'Complet':'Je m’inscris',()=>act('msg_signup',{id:t.id,msg:m.id,on:r.mine?'0':'1'}),r.mine?'btn small':'btn small primary');b.disabled=!!full;
+      const b=btn(acts,r.mine?'Me désinscrire':full?'Complet':!r.can?'Réservé aux '+roleLabel(r.role).toLowerCase()+'s':'Je m’inscris',()=>act('msg_signup',{id:t.id,msg:m.id,on:r.mine?'0':'1'}),r.mine?'btn small':'btn small primary');b.disabled=!!full||(!r.can&&!r.mine);
+      if(r.role&&!r.mine&&r.can)el('small',c,'msg-card-hint','Vous serez inscrit comme '+roleLabel(r.role).toLowerCase()+' dans Clic Clac.');
     }
     if(r.date&&ctx.openClicClac)btn(acts,'Voir dans Clic Clac',()=>ctx.openClicClac(r.date),'btn small');
     if(m.from===me)btn(acts,r.closed?'Rouvrir':'Clore',()=>act('msg_close',{id:t.id,msg:m.id}),'msg-link');
@@ -325,15 +344,25 @@
   }
   function newRequest(threadId){
     card('Demande','Envoyer',body=>{
+      // Menu déroulant façon iOS (le site remplace les <select> natifs par son propre sélecteur).
+      const rl=el('div',body,'msg-form-row');el('span',rl,'','Rôle recherché (inscrit dans Clic Clac)');
+      const role=btn(rl,'',()=>{const box=rl.querySelector('.msg-menu');if(box){box.remove();return;}const m=el('div',rl,'msg-menu');m.setAttribute('role','listbox');
+        for(const [v,l] of opts){const o=btn(m,'',()=>{set(v);m.remove();},'msg-menu-item'+(v===role.value?' on':''));o.setAttribute('role','option');el('span',o,'msg-menu-check',v===role.value?'✓':'');el('span',o,'',l);}
+        m.querySelector('.on')?.scrollIntoView({block:'nearest'});},'msg-select');
+      const opts=[['','Aucun rôle (simple inscription)'],...CC_ROLES];
+      body.addEventListener('pointerdown',e=>{if(!e.target.closest('.msg-menu,.msg-select'))rl.querySelector('.msg-menu')?.remove();});
+      const set=v=>{role.value=v;role.textContent=(opts.find(o=>o[0]===v)||opts[0])[1];role.onchange?.();};
+      set('');
       const ti=field(body,'Quoi ?',{maxLength:200,placeholder:'Ex. Besoin d’un pilote VI'});
+      role.onchange=()=>{if(role.value&&(!ti.value||ti.dataset.auto)){ti.value='Besoin : '+roleLabel(role.value).toLowerCase();ti.dataset.auto='1';}};ti.oninput=()=>{delete ti.dataset.auto};
       const row=el('div',body,'msg-form-pair');
       const d=field(row,'Jour',{type:'date'});const h=field(row,'Heure',{type:'time'});
       const s=field(body,'Places (vide = sans limite)',{type:'number',min:0,max:200,inputMode:'numeric'});
       const n=field(body,'Détails',{tag:'textarea',maxLength:2000,rows:3,placeholder:'Facultatif'});
-      return {ti,d,h,s,n};
-    },({ti,d,h,s,n})=>{
-      if(!ti.value.trim())throw Error('Décrivez la demande.');
-      return sendSpecial(threadId,{kind:'request',title:ti.value.trim(),date:d.value,time:h.value,slots:s.value||'0',note:n.value.trim()});
+      return {ti,d,h,s,n,role};
+    },({ti,d,h,s,n,role})=>{
+      if(!ti.value.trim())throw Error('Décrivez la demande.');if(role.value&&!d.value)throw Error('Choisissez le jour.');
+      return sendSpecial(threadId,{kind:'request',role:role.value,title:ti.value.trim(),date:d.value,time:h.value,slots:s.value||'0',note:n.value.trim()});
     });
   }
   function newDay(threadId){
