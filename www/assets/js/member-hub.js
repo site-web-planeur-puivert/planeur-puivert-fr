@@ -64,7 +64,25 @@ window.createMemberHub = ({api,go,account,allowed}) => {
   alerts.setAttribute('aria-live','polite');
   const weather=make('details',home,'hub-weather'),summary=make('summary',weather);
   const wxBody=make('div',weather,'hub-wx-body');
-  home.prepend(bar,favorites,stats,alerts,weather);
+  home.prepend(bar,id('puBrief'),alerts,favorites);
+  // Keep the original module nodes, listeners, and permission checks.
+  const groups=make('div',home,'hub-groups');
+  function group(label,...children){
+    const row=make('details',groups,'hub-group');
+    row.setAttribute('name','member-overview');
+    make('summary',row,'',label);
+    const body=make('div',row,'hub-content');
+    body.append(...children.filter(Boolean));
+    return row;
+  }
+  const booking=make('div',home,'hub-booking');
+  const safety=group('Sécurité des vols',id('memberSafety').closest('section'));
+  group('Agenda et activité',stats,booking,weather,home.querySelector('.member-top-grid'),home.querySelector('.member-personal-summary'));
+  group('Vie du club',id('memberInfo').closest('section'),id('memberStages').closest('section'),home.querySelector('.member-document-summary'));
+  group('Outils et préférences',id('puTools'),controls);
+  const oldColumns=home.querySelector('.member-columns');
+  if(oldColumns&&!oldColumns.children.length)oldColumns.hidden=true;
+  home.classList.add('hub-clean');
   function paintPins(){
     favorites.replaceChildren();
     for(const k of selected)if(Object.hasOwn(names,k)&&allowed(k)&&(k==='account'||source(k)&&!source(k).hidden))
@@ -79,6 +97,7 @@ window.createMemberHub = ({api,go,account,allowed}) => {
     alerts.replaceChildren();
     const unread=notices.filter(n=>n.type==='safety'&&!n.read).length;
     if(unread)btn(alerts,'Sécurité · '+unread+' à lire',()=>{
+      safety.open=true;
       const el=id('memberSafety').querySelector('[data-unread]')||id('memberSafety');
       el.tabIndex=-1;el.focus({preventScroll:true});el.scrollIntoView({block:'center'});
     },'hub-alert warning');
@@ -94,7 +113,8 @@ window.createMemberHub = ({api,go,account,allowed}) => {
   function reset(){
     epoch++;controller?.abort();if(panel.open)panel.close();panel.replaceChildren();
     for(const k of Object.keys(names))count(k,0);
-    for(const el of [stats,alerts,favorites,meta,greeting,wxBody,summary])el.replaceChildren();
+    for(const row of groups.children)row.open=false;
+    for(const el of [stats,alerts,favorites,meta,greeting,wxBody,summary,booking])el.replaceChildren();
     selected=[];notices=[];issues=[];uid=null;applyTheme(false);weather.open=false;
     for(const el of document.querySelectorAll('#puActions button,#puTools button'))el.style.removeProperty('order');
   }
@@ -105,7 +125,7 @@ window.createMemberHub = ({api,go,account,allowed}) => {
       roles.includes('responsable_securite')?'Sécurité des vols':roles.includes('pilote_vi')?'Pilote VI':roles.includes('pilote_brevete')?'Pilote breveté':
       roles.includes('eleve_solo')?'Élève solo':roles.includes('eleve')?'Élève':'Membre';
     greeting.textContent=first?'Bonjour, '+first:'Bonjour';
-    meta.textContent=profile+' · '+new Date().toLocaleDateString('fr-FR',{timeZone:'Europe/Paris',weekday:'long',day:'numeric',month:'long'});
+    meta.textContent=new Date().toLocaleDateString('fr-FR',{timeZone:'Europe/Paris',weekday:'long',day:'numeric',month:'long'});
     paintPins();
     const priority=u.is_admin||roles.some(k=>['responsable_plateforme','instructeur','remorqueur'].includes(k));
     if(id('boardHomeShortcut'))id('boardHomeShortcut').style.order=priority?'-1':'0';
@@ -140,7 +160,8 @@ window.createMemberHub = ({api,go,account,allowed}) => {
     const flights=board?metric('board','Vols terminés'):null;
     const days=(data.presences||[]).filter(p=>p.end>=date).map(p=>p.start<date?date:p.start).sort();
     const stay=(data.stays||[]).find(x=>x.end>date);
-    if(stay)add('Chambre '+stay.room+' réservée · '+fmt(stay.start)+' – '+fmt(stay.end),()=>go('room',stay),'ok');
+    booking.replaceChildren();
+    if(stay)btn(booking,'Chambre '+stay.room+' réservée · '+fmt(stay.start)+' – '+fmt(stay.end),()=>go('room',stay),'hub-alert ok');
     const next=()=>presence(days[0]===date?'Aujourd’hui':days[0]?fmt(days[0]):'À prévoir',days[0]?'Voir dans Clic Clac':'Je m’inscris',()=>go('presence',days[0]||date));
     next();
     const missing=fn=>fn?.('—','Données indisponibles');
@@ -165,7 +186,7 @@ window.createMemberHub = ({api,go,account,allowed}) => {
       planes(fleet.length-blocked.length,(Array.isArray(d.fleet)?'Sur ':'Parc de référence · ')+fleet.length+' · '+blocked.length+' à l’arrêt');
       if(blocked.length){
         const dest=mechanics?'mechanics':'board';count(dest,blocked.length);
-        add('Indisponible'+(blocked.length>1?'s':'')+' · '+blocked.join(', '),()=>navigate(dest),'danger');
+        add(blocked.length>2?blocked.length+' machines indisponibles':'Indisponible'+(blocked.length>1?'s':'')+' · '+blocked.join(', '),()=>navigate(dest),'danger');
       }
     },()=>{missing(planes);missing(flights)});
     request('my_flights_list',{date},d=>{
