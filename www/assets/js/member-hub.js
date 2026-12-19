@@ -64,38 +64,10 @@ window.createMemberHub = ({api,go,account,allowed}) => {
   alerts.setAttribute('aria-live','polite');
   const weather=make('details',home,'hub-weather'),summary=make('summary',weather);
   const wxBody=make('div',weather,'hub-wx-body');
-  // Each panel keeps the original module nodes and their event handlers.
-  const groups=make('div',home,'hub-groups');
-  const tabs=make('div',groups,'air-tabs');
-  tabs.setAttribute('role','tablist');tabs.setAttribute('aria-label','Mon espace');
-  const pages=new Map();
-  function show(key,focus=false){
-    for(const [name,{tab,body}] of pages){
-      const on=name===key;
-      body.hidden=!on;tab.tabIndex=on?0:-1;tab.setAttribute('aria-selected',String(on));
-      if(on&&focus)tab.focus();
-    }
-  }
-  function page(key,label,...nodes){
-    const tab=btn(tabs,label,()=>show(key),'air-tab');
-    const body=make('div',groups,'air-panel');
-    tab.id='air-tab-'+key;body.id='air-view-'+key;
-    tab.setAttribute('role','tab');tab.setAttribute('aria-controls',body.id);
-    body.setAttribute('role','tabpanel');body.setAttribute('aria-labelledby',tab.id);
-    body.append(...nodes.filter(Boolean));pages.set(key,{tab,body});
-    tab.onkeydown=e=>{
-      const names=[...pages.keys()],i=names.indexOf(key);
-      const n={ArrowRight:(i+1)%names.length,ArrowLeft:(i+names.length-1)%names.length,Home:0,End:names.length-1}[e.key];
-      if(Number.isInteger(n)){e.preventDefault();show(names[n],true)}
-    };
-    return body;
-  }
-  const main=page('home','Accueil');
-  const scene=make('div',main,'air-scene');
-  const image=make('div',scene,'air-image');
-  make('span',image,'air-field','PUIVERT   /   LFNW');
-  image.append(bar);
-  const schedule=make('div',scene,'air-schedule');
+  // The six club panels stay in their original containers.
+  const personal=home.querySelector('.member-personal-summary');
+  const schedule=make('div',personal,'air-schedule');
+  personal.querySelector('h3').after(schedule);
   const top=make('div',schedule,'air-top');
   const month=make('h3',top);
   const arrows=make('div',top,'air-arrows');
@@ -131,16 +103,10 @@ window.createMemberHub = ({api,go,account,allowed}) => {
     when.textContent=nextDate===dateKey()?'Aujourd’hui':nextDate?local(new Date(nextDate+'T12:00:00Z'),{weekday:'long',day:'numeric',month:'long'}):'Planifier ma venue';
     shift(0);
   }
-  main.append(id('puBrief'),favorites);
-  const booking=make('div',home,'hub-booking');
-  page('agenda','Agenda',stats,booking,weather,home.querySelector('.member-top-grid'),home.querySelector('.member-personal-summary'));
-  page('club','Club',id('memberInfo').closest('section'),id('memberStages').closest('section'),home.querySelector('.member-document-summary'));
-  page('safety','Sécurité',id('memberSafety').closest('section'));
-  page('tools','Plus',id('puTools'),controls);
-  const oldColumns=home.querySelector('.member-columns');
-  if(oldColumns&&!oldColumns.children.length)oldColumns.hidden=true;
-  home.classList.add('air-home');home.prepend(alerts,groups);
-  show('home');updateNext('');
+  const booking=make('div',personal,'hub-booking');
+  home.classList.add('club-home');
+  home.prepend(bar,id('puBrief'),alerts,favorites);
+  updateNext('');
   function paintPins(){
     favorites.replaceChildren();
     for(const k of selected)if(Object.hasOwn(names,k)&&allowed(k)&&(k==='account'||source(k)&&!source(k).hidden))
@@ -155,7 +121,6 @@ window.createMemberHub = ({api,go,account,allowed}) => {
     alerts.replaceChildren();
     const unread=notices.filter(n=>n.type==='safety'&&!n.read).length;
     if(unread)btn(alerts,'Sécurité · '+unread+' à lire',()=>{
-      show('safety');
       const el=id('memberSafety').querySelector('[data-unread]')||id('memberSafety');
       el.tabIndex=-1;el.focus({preventScroll:true});el.scrollIntoView({block:'center'});
     },'hub-alert warning');
@@ -171,7 +136,7 @@ window.createMemberHub = ({api,go,account,allowed}) => {
   function reset(){
     epoch++;controller?.abort();if(panel.open)panel.close();panel.replaceChildren();
     for(const k of Object.keys(names))count(k,0);
-    periods=[];offset=0;updateNext('');show('home');
+    periods=[];offset=0;updateNext('');
     for(const el of [stats,alerts,favorites,meta,greeting,wxBody,summary,booking])el.replaceChildren();
     selected=[];notices=[];issues=[];uid=null;applyTheme(false);weather.open=false;
     for(const el of document.querySelectorAll('#puActions button,#puTools button'))el.style.removeProperty('order');
@@ -270,5 +235,5 @@ window.createMemberHub = ({api,go,account,allowed}) => {
       identify(account(),account().prenom||account().first_name||'');go('memberhome');
     }
   });
-  return {identify,reset,load,notify,show};
+  return {identify,reset,load,notify};
 };
