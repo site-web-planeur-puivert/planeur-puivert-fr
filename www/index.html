@@ -1132,7 +1132,7 @@ let k='notices';try{k=sessionStorage.getItem('ppqNewsTab')||k}catch(e){}show(k);
 </div>
 <p data-site-text="footer-15" style="margin-top:1.5rem">© <span data-site-text="footer-16" id="yr">2026</span> Les Planeurs de Puivert</p>
 </div>
-<nav class="privacy-links" aria-label="Informations juridiques"><a href="#mentions-legales">Mentions légales</a><a href="#confidentialite">Confidentialité</a><a href="#cookies">Cookies</a><button type="button" data-privacy-open>Gérer mes cookies</button><button type="button" id="ppqAccessibilityOpen" aria-haspopup="dialog">Accessibilité : non conforme</button><a id="bugReportLink" href="#report-bug" hidden>Reporter un bug</a></nav><div aria-label="Version du site" style="width:100%;text-align:center;font-size:11px;opacity:.9;padding:8px 0 0;letter-spacing:.03em">Version 0.5.15 · Bêta</div></footer>
+<nav class="privacy-links" aria-label="Informations juridiques"><a href="#mentions-legales">Mentions légales</a><a href="#confidentialite">Confidentialité</a><a href="#cookies">Cookies</a><button type="button" data-privacy-open>Gérer mes cookies</button><button type="button" id="ppqAccessibilityOpen" aria-haspopup="dialog">Accessibilité : non conforme</button><a id="bugReportLink" href="#report-bug" hidden>Reporter un bug</a></nav><div aria-label="Version du site" style="width:100%;text-align:center;font-size:11px;opacity:.9;padding:8px 0 0;letter-spacing:.03em">Version 0.5.16 · Bêta</div></footer>
 <div aria-label="Photo agrandie" hidden="" id="lb" role="dialog"><img alt=""><button class="btn small primary" id="lbClose" type="button">Fermer</button></img></div>
 <div hidden="" id="toast" role="status"></div>
 <script id="ppq-session-renewal-343">(()=>{
@@ -4029,6 +4029,57 @@ html body:not(#ppq0):not(#ppq1):not(#ppq2):not(#ppq3):not(#ppq4):not(#ppq5):not(
  addEventListener('hashchange',sync);addEventListener('pageshow',sync);addEventListener('resize',sync,{passive:true});
  sync();
 })();</script>
+
+<style id="ppq-mobile-bottom-0516">
+@media(max-width:767px){
+ /* A softer, inset footer on the public mobile website. */
+ html.ppq-public-mobile body:not(.ppq-phone-member) footer.site{
+   margin:10px 12px max(12px,env(safe-area-inset-bottom,0px));
+   border-radius:24px!important;overflow:hidden;
+   padding-block:22px 18px!important;
+ }
+ html.ppq-public-mobile body:not(.ppq-phone-member) footer.site:not(#ppq0):not(#ppq1):not(#ppq2):not(#ppq3):not(#ppq4):not(#ppq5):not(#ppq6):not(#ppq7){
+   background:linear-gradient(150deg,var(--md-primary),var(--md-on-surface-blue))!important;
+ }
+ /* The native browser controls remain interactive. Only paint the lower
+    safety fringe, with the same stable shade as the upper edge. */
+ @supports (-webkit-touch-callout:none){
+   html.ppq-public-mobile.ppq-at-page-top:is(.ppq-hdr-over,.ppq-swiping):not(.ppq-ios-app):has(#v-membres[hidden]) body:not(.ppq-phone-member):not(:has(dialog[open],header.ppq-public-open))::after{
+     content:"";position:fixed;inset:auto 0 0;z-index:18;
+     height:calc(max(8px,env(safe-area-inset-bottom,0px)) + 12px);
+     background-image:linear-gradient(to bottom,transparent 0%,var(--ppq-hero-edge) 100%);
+     pointer-events:none;user-select:none;
+   }
+ }
+}
+@media(max-width:767px) and (pointer:coarse){
+ html:not(.ppq-ios-app) body.ppq-phone-member #ppqPhoneBar{
+   left:max(12px,env(safe-area-inset-left,0px))!important;
+   right:max(12px,env(safe-area-inset-right,0px))!important;
+   bottom:calc(10px + env(safe-area-inset-bottom,0px))!important;
+   padding:5px 8px!important;gap:3px!important;
+   border-radius:32px!important;border:1px solid rgba(255,255,255,.64)!important;
+   background:rgba(255,255,255,.94)!important;
+   box-shadow:0 6px 24px rgba(31,45,57,.12)!important;
+ }
+ @supports ((backdrop-filter:blur(16px)) or (-webkit-backdrop-filter:blur(16px))){
+   html:not(.ppq-ios-app) body.ppq-phone-member #ppqPhoneBar{
+     background:rgba(255,255,255,.76)!important;
+     -webkit-backdrop-filter:blur(20px) saturate(145%);
+     backdrop-filter:blur(20px) saturate(145%);
+   }
+ }
+ html:not(.ppq-ios-app) body.ppq-phone-member #ppqPhoneBar>button{
+   border-radius:24px!important;min-height:48px;
+   background:transparent!important;box-shadow:none!important;border:0!important;
+ }
+ html:not(.ppq-ios-app) body.ppq-phone-member #ppqPhoneBar>button[aria-current=page]{
+   background:color-mix(in srgb,var(--md-primary-container) 80%,transparent)!important;
+   color:var(--md-primary)!important;
+ }
+ html:not(.ppq-ios-app) body.ppq-phone-member #libSection{padding-bottom:calc(90px + env(safe-area-inset-bottom,0px))}
+}
+</style>
 </body></html>
 
 
