@@ -1132,7 +1132,7 @@ let k='notices';try{k=sessionStorage.getItem('ppqNewsTab')||k}catch(e){}show(k);
 </div>
 <p data-site-text="footer-15" style="margin-top:1.5rem">© <span data-site-text="footer-16" id="yr">2026</span> Les Planeurs de Puivert</p>
 </div>
-<nav class="privacy-links" aria-label="Informations juridiques"><a href="#mentions-legales">Mentions légales</a><a href="#confidentialite">Confidentialité</a><a href="#cookies">Cookies</a><button type="button" data-privacy-open>Gérer mes cookies</button><button type="button" id="ppqAccessibilityOpen" aria-haspopup="dialog">Accessibilité : non conforme</button><a id="bugReportLink" href="#report-bug" hidden>Reporter un bug</a></nav><div aria-label="Version du site" style="width:100%;text-align:center;font-size:11px;opacity:.9;padding:8px 0 0;letter-spacing:.03em">Version 0.5.17 · Bêta</div></footer>
+<nav class="privacy-links" aria-label="Informations juridiques"><a href="#mentions-legales">Mentions légales</a><a href="#confidentialite">Confidentialité</a><a href="#cookies">Cookies</a><button type="button" data-privacy-open>Gérer mes cookies</button><button type="button" id="ppqAccessibilityOpen" aria-haspopup="dialog">Accessibilité : non conforme</button><a id="bugReportLink" href="#report-bug" hidden>Reporter un bug</a></nav><div aria-label="Version du site" style="width:100%;text-align:center;font-size:11px;opacity:.9;padding:8px 0 0;letter-spacing:.03em">Version 0.5.18 · Bêta</div></footer>
 <div aria-label="Photo agrandie" hidden="" id="lb" role="dialog"><img alt=""><button class="btn small primary" id="lbClose" type="button">Fermer</button></img></div>
 <div hidden="" id="toast" role="status"></div>
 <script id="ppq-session-renewal-343">(()=>{
@@ -4036,10 +4036,17 @@ html body:not(#ppq0):not(#ppq1):not(#ppq2):not(#ppq3):not(#ppq4):not(#ppq5):not(
    }
    html.ppq-public-mobile:is(.ppq-hdr-over,.ppq-swiping).ppq-at-page-top:not(.ppq-ios-app) body:not(#ppq0):not(#ppq1):not(#ppq2):not(#ppq3):not(#ppq4):not(#ppq5):not(#ppq6) header.site:not(.ppq-public-open){
      position:relative!important;top:auto!important;
-     background-image:linear-gradient(to bottom,var(--ppq-hero-edge) 0%,var(--ppq-hero-edge) max(12px,env(safe-area-inset-top,0px)),transparent calc(max(12px,env(safe-area-inset-top,0px)) + 58px))!important;
-     background-size:100% calc(max(12px,env(safe-area-inset-top,0px)) + 58px)!important;
-     background-repeat:no-repeat!important;
+     background-image:none!important;
    }
+   /* Make the blend part of each photograph, including the swipe preview.
+      The header stays transparent; the upper edge itself travels with the page. */
+   html.ppq-public-mobile:not(.ppq-ios-app) body :is(#v-accueil,#v-initiation,#v-rejoindre,#v-club,#v-tarifs,#v-photos)>section.ppq-under-hdr::before{
+     content:""!important;display:block!important;position:absolute;inset:0 0 auto;
+     height:max(160px,calc(env(safe-area-inset-top,0px) + 115px));z-index:1;
+     background:linear-gradient(to bottom,var(--ppq-hero-edge) 0%,var(--ppq-hero-edge) 8px,color-mix(in srgb,var(--ppq-hero-edge) 70%,transparent) 32%,color-mix(in srgb,var(--ppq-hero-edge) 25%,transparent) 68%,transparent 100%);
+     pointer-events:none;
+   }
+   html.ppq-public-mobile:not(.ppq-ios-app) body :is(#v-accueil,#v-initiation,#v-rejoindre,#v-club,#v-tarifs,#v-photos)>section.ppq-under-hdr>.wrap{position:relative;z-index:2}
    /* Keep the swipe preview in the document flow to avoid Safari sampling
       a temporary fixed full-screen element. */
    html.ppq-public-mobile:not(.ppq-ios-app) #ppqSwipeGhost{position:absolute;top:var(--ppq-swipe-top,0px);width:100%;height:auto;min-height:100lvh;overflow-x:clip;overflow-y:visible;will-change:auto;background:transparent}
