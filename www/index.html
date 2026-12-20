@@ -3958,6 +3958,47 @@ html body:not(#ppq0):not(#ppq1):not(#ppq2):not(#ppq3):not(#ppq4):not(#ppq5):not(
 })();
 </script>
 <link rel="stylesheet" href="assets/css/member-hub.css?v=7b"><link rel="stylesheet" href="assets/css/messagerie.css?v=3">
+<style id="ppq-mobile-browser-0515">
+/* Mobile browser chrome: keep the page canvas under Safari's native controls. */
+@media(max-width:767px){
+ html{scrollbar-gutter:auto;overflow-x:clip}
+ /* The previous horizontal entrance animation made the whole page wider on Chrome/Android. */
+ html.ppq-js-500 #v-accueil .home-final .home-cta{transform:translateY(16px);min-width:0;max-width:100%}
+ html.ppq-js-500 #v-accueil .home-final .home-cta.is-in{transform:none}
+ html.ppq-public-mobile:not(.ppq-ios-app):has(#v-membres[hidden]){
+   padding-block:0;scroll-padding-top:var(--ppq-hdr,65px);
+   background:var(--md-background);
+ }
+ html.ppq-public-mobile:not(.ppq-ios-app):has(#v-membres[hidden]) body::before{content:none!important;display:none!important}
+ html.ppq-public-mobile:not(.ppq-ios-app):has(#v-membres[hidden]) header.site{
+   top:0!important;padding-top:env(safe-area-inset-top,0px);
+ }
+ html.ppq-public-mobile:not(.ppq-ios-app):has(#v-membres[hidden]) footer.site{
+   padding-bottom:calc(24px + env(safe-area-inset-bottom,0px));
+ }
+ html.ppq-public-mobile.ppq-hdr-over:not(.ppq-ios-app):has(#v-membres[hidden]){
+   background:var(--md-on-surface);
+ }
+ html.ppq-public-mobile.ppq-hdr-over:not(.ppq-ios-app):has(#v-membres[hidden]) body{background-color:var(--md-on-surface)}
+ /* Use the large viewport only for the iOS background. Keep controls inside the visible area. */
+ @supports (-webkit-touch-callout:none){
+   /* A sticky full-height image causes Safari to tint its bottom scroll pocket.
+      Keep public photographic banners in normal flow on iOS browsers. */
+   html.ppq-public-mobile:not(.ppq-ios-app) body :is(#v-accueil,#v-club,#v-initiation,#v-rejoindre,#v-tarifs,#v-photos)>section.ppq-sticky-hero{
+     position:relative!important;top:auto!important;
+   }
+   html.ppq-public-mobile:not(.ppq-ios-app) body #v-accueil>section.hero.ppq-under-hdr.ppq-under-hdr:not(#ppq0):not(#ppq1):not(#ppq2):not(#ppq3):not(#ppq4):not(#ppq5):not(#ppq6){
+     min-height:100lvh!important;
+   }
+   html.ppq-public-mobile:not(.ppq-ios-app) body #v-accueil .ppq-scroll-cue.ppq-scroll-cue:not(#ppq0):not(#ppq1):not(#ppq2):not(#ppq3):not(#ppq4):not(#ppq5):not(#ppq6):not(#ppq7):not(#ppq8):not(#ppq9){
+     bottom:calc(max(env(safe-area-inset-bottom,0px),100lvh - 100dvh) + 22px)!important;
+   }
+ }
+}
+@media(max-width:767px) and (prefers-reduced-motion:reduce){
+ html.ppq-js-500 #v-accueil .home-final .home-cta{opacity:1;transform:none;transition:none}
+}
+</style>
 </body></html>
 
 
