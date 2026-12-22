@@ -1,0 +1,35 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Repas · Les Planeurs de Puivert</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f6f7f8;color:#182a38;font:16px/1.5 system-ui}main{max-width:850px;margin:auto;padding:36px 5%}header{color:#486e8d;font-weight:650}h1{font-size:clamp(26px,5vw,36px);letter-spacing:-.04em;margin:8px 0}article,form{padding:20px;margin:18px 0;background:white;border:1px solid #dfe6ea;border-radius:20px}form{max-width:440px}input,button{padding:12px 16px;font:inherit;border:1px solid #b8cad5;border-radius:12px}input{display:block;width:100%;margin:8px 0 16px}button{background:#355f80;color:white;font-weight:600;cursor:pointer}button+button{background:transparent;color:#365f7d;margin-left:10px}h2{font-size:20px;margin:0 0 10px;text-transform:capitalize}h3{margin:0 0 8px;color:#395e78;font-size:17px}section{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));gap:16px}section>div{border-top:1px solid #dfe6ea;padding-top:12px}p{margin:4px 0;overflow-wrap:anywhere}#status{margin-top:16px}
+</style></head>
+<body><main><header>Les Planeurs de Puivert</header><h1>Repas du club</h1>
+<form hidden><label>Mot de passe traiteur<input required type="password" autocomplete="current-password"></label><button>Se connecter</button></form>
+<nav hidden><button id="refresh">Actualiser</button><button id="exit">Déconnexion</button></nav>
+<p id="status" role="status">Chargement…</p><div id="days"></div></main>
+<script>
+const $=s=>document.querySelector(s), form=$('form'),days=$('#days'),statusLine=$('#status');
+let csrf,seq=0;
+function add(parent,type,text){const e=document.createElement(type);e.textContent=text;parent.append(e);return e}
+async function load(action='list'){
+ const id=++seq,pw=$('input').value;form.reset();days.replaceChildren();statusLine.textContent='Chargement…';
+ try{
+ if(!csrf)csrf=(await (await fetch('api.php?a=session',{cache:'no-store'})).json()).csrf;
+ const response=await fetch('api.php?a=catering_'+action,{method:'POST',body:new URLSearchParams({csrf,password:pw})});
+ const data=await response.json();if(id!==seq)return;
+ if(!response.ok||action==='logout'){if(response.status===403)csrf=null;form.hidden=false;$('nav').hidden=true;statusLine.textContent=action==='logout'||action==='list'&&response.status===401?'':data.error||'Accès refusé';return}
+ form.hidden=true;$('nav').hidden=false;
+ statusLine.textContent=Object.keys(data.days).length?'Repas confirmés · Aujourd’hui et les 13 prochains jours':'Aucun repas confirmé sur les 14 prochains jours.';
+ for(const [date,meals] of Object.entries(data.days)){
+ const card=add(days,'article','');add(card,'h2',new Date(date+'T12:00:00').toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'}));
+ const grid=add(card,'section','');
+ for(const [key,title] of [['lunch','Déjeuner'],['dinner','Dîner']]){
+ const col=add(grid,'div',''),groups=meals[key]||{};
+ add(col,'h3',title+' · '+Object.values(groups).reduce((a,b)=>a+b,0));
+ for(const [need,n] of Object.entries(groups))add(col,'p',n+' × '+(need||'Sans précision'));
+ }
+ }
+ }catch(e){if(id===seq){statusLine.textContent='Connexion indisponible. Réessayez.';form.hidden=false;}}
+}
+form.onsubmit=e=>{e.preventDefault();load('login')};$('#refresh').onclick=()=>load();$('#exit').onclick=()=>load('logout');
+window.onpagehide=()=>{days.replaceChildren();form.reset()};window.onpageshow=()=>load();
+</script></body></html>
