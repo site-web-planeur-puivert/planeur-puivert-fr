@@ -579,6 +579,15 @@ function ppqPassengerDates($db,$id,$day,$before='23:59:59',$exclude=0){
 }
 function ppqPassengerCount($db,$id,$day,$before='23:59:59',$exclude=0){return count(ppqPassengerDates($db,$id,$day,$before,$exclude));}
 function ppqPassengerExpiry($db,$id){$dates=ppqPassengerDates($db,$id,date('Y-m-d'),date('H:i:s'));return isset($dates[2])?date('Y-m-d',strtotime($dates[2].' +90 days')):null;}
+function ppqViWarnings($db,$people,$viewer,$day){
+ $privileged=!empty($viewer['is_admin'])||!empty($viewer['is_superadmin'])||array_intersect(['instructeur','responsable_plateforme'],$viewer['roles']??[]);
+ foreach($people as &$person){
+  unset($person['vi_warning']);
+  if(in_array('pilote_vi',$person['roles']??[],true)&&($privileged||(int)$person['id']===(int)$viewer['id']))
+   $person['vi_warning']=!ppqPassengerAllowed($db,(int)$person['id'],$day);
+ }
+ unset($person);return $people;
+}
 function ppqPassengerAllowed($db,$id,$day,$before='23:59:59',$exclude=0){$m=findrow($db['users'],(int)$id);return $m&&!empty($m['active'])&&in_array('emport_passager',$m['roles']??[],true)&&ppqPassengerCount($db,$id,$day,$before,$exclude)>=3;}
 function ppqBoardActions(&$db,$a,$u,$admin){
  $boardEditor=$u&&$admin; $cron=$a==='board_ogn_sync'&&defined('PPQ_OGN_CRON_AUTH')&&PPQ_OGN_CRON_AUTH===true; if(!$cron&&!$boardEditor&&!( in_array($a,['board_list','board_queue_self'],true)&&$u&&!empty($u['access_board'])))bad('Accès à la planche non autorisé.',403);
@@ -917,7 +926,7 @@ if(str_starts_with($a,'directory_')){
 if($admin||str_starts_with($a,'cc_'))packPoolMigration($db);
 if(in_array($a,['pack_pool_paid','pack_pool_convert','pack_pool_delete'],true)){if(!$admin)bad('Droits insuffisants',403);return packPoolActions($db,$a);}
 if(str_starts_with($a,'cc_')){if(in_array($a,['cc_role','cc_option'],true)){$mid=($admin&&isset($_POST['member_id']))?num('member_id'):(int)$u['id'];$before=memberMealSet($db,$mid);$res=ccActions($db,$a,$u,$admin);mealCheckChanges($before,memberMealSet($db,$mid),$admin&&$a==='cc_option'&&($_POST['on']??'')==='0'&&in_array($_POST['kind']??'',['lunch','dinner'],true));return $res;}$res=ccActions($db,$a,$u,$admin);
-if($a==='cc_get'&&isset($res['people']))foreach($res['people'] as &$person)if(in_array('pilote_vi',$person['roles']??[],true))$person['vi_warning']=!ppqPassengerAllowed($db,$person['id'],$res['date']??val('date',10));
+if($a==='cc_get'&&isset($res['people']))$res['people']=ppqViWarnings($db,$res['people'],$u,$res['date']??val('date',10));
 return $res;}
 if(str_starts_with($a,'carpool_')||str_starts_with($a,'blackbook_')||in_array($a,['my_phone','user_contact'],true)){
  $r=clubSocialActions($db,$a,$u,$admin||(str_starts_with($a,'blackbook_')&&moduleRight($u,'access_blackbook')));
