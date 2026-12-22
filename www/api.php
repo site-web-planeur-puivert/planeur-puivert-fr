@@ -243,18 +243,15 @@ function duesView($m){return ['dues_club'=>$m['dues_club']??'unknown','dues_fed'
 function minorAtStage($u,$s){$b=$u['birth_date']??'';return dateok($b)&&date('Y-m-d',strtotime($b.' +18 years'))>$s['start'];}
 function stageRevision($r){return hash('sha256',json_encode($r));}
 function cateringDays($db){
- $days=[];$today=date('Y-m-d');$last=date('Y-m-d',strtotime('+13 days'));
- $ids=[];foreach($db['stages']??[] as $s)if(empty($s['demo_christmas'])&&$s['end']>=$today&&$s['start']<=$last)$ids[$s['id']]=true;
- $db['stages']=array_values(array_filter($db['stages']??[],fn($s)=>isset($ids[$s['id']])));
- foreach(stageMeals($db) as $day){
-  $d=$day['date'];if($d<$today||$d>$last)continue;
-  foreach(['lunch','dinner'] as $meal)foreach($day[$meal] as $entry){
-   if(!$entry['confirmed'])continue;
-   $need=$db['dietary'][$entry['member']['id']]??'';
-   $days[$d][$meal][$need]=($days[$d][$meal][$need]??0)+1;
-  }
+ $today=date('Y-m-d');$last=date('Y-m-d',strtotime('+13 days'));$groups=[];$members=[];$stages=[];
+ foreach($db['users']??[] as $m)if(!empty($m['active'])&&empty($m['demo_stage_member']))$members[$m['id']]=true;
+ foreach($db['stages']??[] as $s)if(empty($s['demo_christmas'])&&$s['end']>=$today&&$s['start']<=$last)$stages[$s['id']]=true;
+ foreach($db['stage_requests']??[] as $r){
+  $mid=$r['member_id'];if(!isset($members[$mid],$stages[$r['stage_id']])||$r['end']<$today||$r['start']>$last||stageStatus($db,$r)!=='approved')continue;
+  foreach(stageDays(max($r['start'],$today),min($r['end'],$last)) as $day)foreach(['lunch','dinner'] as $meal)if(stageMealOnDay($r,$day,$meal))$groups[$day][$meal]['m'.$mid]=(string)($db['dietary'][$mid]??'');
  }
- return $days;
+ foreach($db['cc_external']??[] as $g)if(in_array($g['kind']??'',['lunch','dinner'],true)&&$g['date']>=$today&&$g['date']<=$last)$groups[$g['date']][$g['kind']]['g'.$g['id']]='';
+ $days=[];foreach($groups as $day=>$meals)foreach($meals as $meal=>$people){$counts=[];foreach($people as $need)$counts[$need]=($counts[$need]??0)+1;$days[$day][$meal]=(object)$counts;}ksort($days);return (object)$days;
 }
 function cateringAction(&$db,$a,$u){
  $account=$db['caterer']??[];$version=$account['version']??0;
@@ -263,19 +260,23 @@ function cateringAction(&$db,$a,$u){
   $db['caterer']=['username'=>'traiteur','version'=>$version+1];
   if($a==='catering_disable')return ['ok'=>true];
   $pw=bin2hex(random_bytes(12));$db['caterer']['hash']=password_hash($pw,PASSWORD_DEFAULT);
-  return ['password'=>$pw];
+  foreach(array_keys($db['limits']??[]) as $k)if(str_starts_with((string)$k,'food-'))unset($db['limits'][$k]);
+  return ['ok'=>true,'password'=>$pw];
  }
  if($a==='catering_logout'){unset($_SESSION['catering']);return ['ok'=>true];}
  if($a==='catering_login'){
   $ip='food-'.hash('sha256',$_SERVER['REMOTE_ADDR']??'');$l=$db['limits'][$ip]??['time'=>time(),'n'=>0];
   if($l['time']<time()-900)$l=['time'=>time(),'n'=>0];
-  if($l['n']>=8)bad('Réessayez dans 15 minutes.',429);
-  if(empty($account['hash'])||!password_verify(val('password',72),$account['hash'])){
-   $l['n']++;$db['limits'][$ip]=$l;return ['error'=>'Accès refusé','_code'=>401];
+  if($l['n']>=8)bad('Trop de tentatives. Réessayez dans 15 minutes ou demandez un nouveau mot de passe.',429);
+  if(empty($account['hash']))return ['error'=>'Le compte traiteur n’est pas encore activé.','_code'=>401];
+  if(!password_verify(val('password',72),$account['hash'])){
+   $l['n']++;$db['limits'][$ip]=$l;return ['error'=>'Mot de passe traiteur incorrect.','_code'=>401];
   }
   unset($db['limits'][$ip]);session_regenerate_id(true);
   $_SESSION['catering']=['version'=>$version,'until'=>time()+28800];
+  return ['ok'=>true,'catering'=>true];
  }
+ if($a!=='catering_list')bad('Action inconnue',404);
  $auth=$_SESSION['catering']??[];
  if(empty($account['hash'])||($auth['version']??null)!==$version||($auth['until']??0)<=time())bad('Connexion requise',401);
  return ['days'=>cateringDays($db)];
@@ -780,6 +781,7 @@ function bwDirectSync(&$db){
 function handle(&$db,$a){if($a==='board_ogn_cron'){if(!defined('PPQ_OGN_CRON_AUTH')||PPQ_OGN_CRON_AUTH!==true)bad('Accès refusé',403);$_POST=['date'=>date('Y-m-d')];$r=ppqBoardActions($db,'board_ogn_sync',['id'=>0],false);return $r+['_code'=>empty($r['ok'])?503:200];}$u=findrow($db['users'],(int)($_SESSION['uid']??0));if($u&&(!$u['active']||($u['auth_version']??0)!==($_SESSION['auth_version']??0)))$u=null;if(!$u&&$a==='session')$u=rememberRestore($db);$admin=$u&&$u['is_admin'];$manager=moduleRight($u,'access_documents');
 if($a==='site_content')return siteContentActions($db,$a,$u,$admin);
 if($a==='session')$db['caterer']??=['username'=>'traiteur','version'=>0];
+if($a==='catering_session'&&($_SERVER['REQUEST_METHOD']??'')==='GET')return ['csrf'=>$_SESSION['csrf']];
 if($a==='session')return ['user'=>$u?clean($u)+['tel'=>clubPhone($u)]:null,'csrf'=>$_SESSION['csrf']];if($a==='news')return ['news'=>$db['news']];
 if($a==='personal_doc_download'){if(($_SERVER['REQUEST_METHOD']??'')!=='GET')bad('Méthode non autorisée',405);if(!$u)bad('Connexion requise',403);$id=(string)($_GET['id']??'');foreach($db['personal_docs'][(int)$u['id']]??[] as $d)if($d['id']===$id)return ['download'=>$d];bad('Document introuvable',404);}
 if($a==='download'){if(!$u)bad('Connexion requise',403);
@@ -789,6 +791,11 @@ if(str_starts_with($a,'catering_'))return cateringAction($db,$a,$u);
 if(in_array($a,['register','resend_verify','forgot','verify_email','reset_password','activate_pack_account'],true)){packPoolMigration($db);return accountActions($db,$a);}
 if($a==='pack_request')return discoveryPackRequest($db,$u);
 if($a==='pack_cash_paid'){if(!$admin)bad('Droits insuffisants',403);$i=requireidx($db['users']);$days=num('days');if(!in_array($days,[3,6],true)||!isset($db['users'][$i]['discovery_packs'][$days]))bad('Pack introuvable',404);$p=&$db['users'][$i]['discovery_packs'][$days];if(!in_array($p['checkout_mode']??'',['Espèces','Billetweb'],true))bad('Règlement non modifiable.');$p['payment']='Payé';$p['paid_at']??=gmdate('c');return ['ok'=>true];}
+if($a==='login'&&strcasecmp(val('username'),'traiteur')===0){
+ $result=cateringAction($db,'catering_login',$u);
+ if(!empty($result['catering'])){unset($_SESSION['uid'],$_SESSION['auth_version']);rememberRevoke($db);}
+ return $result;
+}
 if($a==='login'){$ip=hash('sha256',$_SERVER['REMOTE_ADDR']??'');$now=time();foreach($db['limits'] as $k=>$v)if($v['time']<$now-900)unset($db['limits'][$k]);$l=$db['limits'][$ip]??['time'=>$now,'n'=>0];if($l['n']>=10)bad('Trop de tentatives. Réessayez dans 15 minutes.',429);$name=val('username');$pw=val('password',72);foreach($db['users'] as $x)if((strcasecmp($x['username'],$name)===0||strcasecmp($x['email']??'', $name)===0)&&password_verify($pw,$x['hash'])){if(!empty($x['demo_stage_member']))return ['error'=>'Compte fictif de démonstration.','_code'=>403];if(!$x['active'])return ['error'=>!empty($x['pending_approval'])?(empty($x['email_verified'])?'Validez votre adresse e-mail puis attendez la validation du club.':'Votre compte attend la validation du club.'):'Compte désactivé','_code'=>403];unset($db['limits'][$ip]);session_regenerate_id(true);$_SESSION['uid']=$x['id'];$_SESSION['auth_version']=$x['auth_version']??0;rememberRevoke($db);if(val('remember',1,false)==='1')rememberIssue($db,$x);return ['ok'=>true];}$l['n']++;$db['limits'][$ip]=$l;return ['error'=>'Identifiants incorrects','_code'=>401];}
 if(in_array($a,['vi_availability_get','vi_availability_save'],true))return viPublicAvailability($db,$a);
 if($a==='bw_direct_sync')return bwDirectSync($db);
