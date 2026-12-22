@@ -191,7 +191,15 @@ function ccRender(root,d){const phonePrevious=root.querySelector('.cc-columns');
  const columns=ccEl(main,'div',null,'cc-columns');const cols=['Pilotes & activité','Encadrement & mise en l’air','Repas & hébergement'].map(label=>{const c=ccEl(columns,'div',null,'cc-col');ccEl(c,'h3',label,'cc-column-label');return c;});
  const phoneDots=ccEl(main,'div',null,'cc-phone-dots');phoneDots.setAttribute('role','group');phoneDots.setAttribute('aria-label','Rubriques du planning');const phoneMedia=matchMedia('(max-width:767px) and (pointer:coarse)');const dotButtons=cols.map((col,i)=>{const b=ccBtn(phoneDots,'',()=>{if(phoneMedia.matches)columns.scrollTo({left:col.offsetLeft-cols[0].offsetLeft,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});});b.setAttribute('aria-label',col.querySelector('h3').textContent);b.setAttribute('aria-current',String(i===0));return b;});columns.addEventListener('scroll',()=>{if(!phoneMedia.matches)return;const x=columns.getBoundingClientRect().left;let active=0,dist=Infinity;cols.forEach((c,i)=>{const dx=Math.abs(c.getBoundingClientRect().left-x);if(dx<dist){dist=dx;active=i;}});dotButtons.forEach((b,i)=>b.setAttribute('aria-current',String(i===active)));},{passive:true});
  function card(parent,title,count,style=''){const c=ccEl(parent,'section',null,'cc-card '+style),h=ccEl(c,'header',null,'cc-card-head');ccEl(h,'h3',title);if(count!==null)ccEl(h,'span',String(count),'cc-count');return ccEl(c,'div',null,'cc-card-body');}
- function person(body,p,remove,vi=false){const row=ccEl(body,'div',null,'cc-person'+(mine(p.id)?' mine':''));const name=ccEl(row,'span',p.name);if(vi&&p.vi_warning){name.classList.add('cc-vi-expired');name.title='Emport passager non valide';name.setAttribute('aria-label',p.name+' — emport passager non valide');}if(editable&&(admin||mine(p.id))&&remove){const b=ccBtn(row,'×',()=>remove(p.id),'cc-remove');b.setAttribute('aria-label','Retirer '+p.name);}}
+ function person(body,p,remove,vi=false){const row=ccEl(body,'div',null,'cc-person'+(mine(p.id)?' mine':''));const canOpen=isAdminUser(user)||!mine(p.id);
+ const name=ccEl(row,canOpen?'button':'span',p.name);name.classList.add('cc-person-name');
+ if(canOpen){name.type='button';name.title=isAdminUser(user)?'Voir la fiche membre':'Envoyer un message';name.setAttribute('aria-label',name.title+' · '+p.name);
+ name.onclick=()=>run(async()=>{
+ if(isAdminUser(user)){const uid=user.id;const result=await api('users');if(user?.id!==uid)return;const m=result.users.find(m=>Number(m.id)===Number(p.id));if(!m)throw Error('Membre introuvable.');activateTab('users');await openMemberProfile(m);}
+ else{const uid=user.id;const result=await api('msg_contacts');if(user?.id!==uid)return;const contact=result.contacts.find(m=>Number(m.id)===Number(p.id));if(!contact)throw Error('Ce membre ne peut pas recevoir de messages.');if(!window.ppqMessages?.prepareTo)throw Error('Rechargez la page pour ouvrir la messagerie.');window.ppqMessages.prepareTo(contact);activateTab('messages');}
+ });
+ }
+ if(vi&&p.vi_warning){name.classList.add('cc-vi-expired');name.title=[name.title,'Emport passager non valide'].filter(Boolean).join(' · ');name.setAttribute('aria-label',[name.getAttribute('aria-label')||p.name,'emport passager non valide'].join(' · '));}if(editable&&(admin||mine(p.id))&&remove){const b=ccBtn(row,'×',()=>remove(p.id),'cc-remove');b.setAttribute('aria-label','Retirer '+p.name);}}
  function addMember(body,eligible,fn){if(!admin||!editable||!eligible.length)return;const form=ccEl(body,'form',null,'cc-add');const sel=ccEl(form,'select',null);sel.setAttribute('aria-label','Choisir un membre');ccEl(sel,'option','Ajouter un membre…').value='';for(const m of eligible.slice().sort((a,b)=>a.name.localeCompare(b.name,'fr')))ccEl(sel,'option',m.name).value=m.id;searchableMemberSelect(sel);const b=ccEl(form,'button','+','cc-plus');b.type='submit';b.setAttribute('aria-label','Ajouter le membre sélectionné');form.onsubmit=e=>{e.preventDefault();if(sel.value)fn(sel.value);};}
  function mealOpen(kind,on){return !['lunch','dinner'].includes(kind)||(admin&&!on)||(d.meal_deadlines?.[kind]?.[on?'add':'remove']===true);}
  function mealNotice(body,kind){if(!['lunch','dinner'].includes(kind)||!editable)return;if(!mealOpen(kind,true))ccEl(body,'p',admin?'Inscriptions closes.':'Inscriptions et annulations closes.','cc-meal-lock');else if(!mealOpen(kind,false))ccEl(body,'p','Annulations closes · inscription encore possible.','cc-meal-lock');}
@@ -251,7 +259,7 @@ async function openMyAccount(){
  form.onsubmit=async e=>{e.preventDefault();if(processing||save.disabled)return;if(email.value.trim().toLowerCase()!==me.email.trim().toLowerCase()){emailBox.hidden=false;mailStatus.textContent="Vérifiez votre nouvelle adresse avant d’enregistrer.";password.focus();return;}save.disabled=true;try{await api('member_account_save',{prenom:first.value,nom:last.value,birth_date:birth.value,tel:tel.value,job:job.value,dietary:dietary.value,...Object.fromEntries(Object.entries(checks).map(([k,v])=>[k,v.checked?'1':'0'])),photo_action:action,photo:action==='replace'?photo:''});await session();$('#hello').textContent=isAdminUser(user)?'Administration du club':(memberFirst(user)?'Bonjour, '+memberFirst(user):'Bonjour');if(tab==='account'&&root.contains(dialog)){await openMyAccount();const status=$('#memberAccountRoot [role=status]');if(status)status.textContent='Informations enregistrées.';}}catch(e){feedback.textContent=e.message;feedback.scrollIntoView({block:'nearest'});}finally{save.disabled=false;}};
  if(user.is_superadmin&&user.is_admin){
  const box=node('section',null,root);box.className='admin-surface account-security';
- node('h3','Accès traiteur',box);const link=node('a','Ouvrir le planning des repas',box);link.href='traiteur.html';link.target='_blank';link.rel='noopener';
+ node('h3','Accès traiteur',box);node('small','Identifiant : traiteur · Connexion avec le mot de passe seul.',box).className='hint';const link=node('a','Ouvrir le planning des repas',box);link.href='traiteur.html';link.target='_blank';link.rel='noopener';
  const accessState=node('p',d.catering_active?'Compte actif · Repas confirmés sur 14 jours':'Compte inactif · Créez son mot de passe pour ouvrir l’accès.',box);
  const actions=node('div',null,box);actions.className='account-actions';
  const out=node('p','',box);
@@ -1036,7 +1044,7 @@ function openFleetManager(root,initial){
     const msg = node("span", "", bar);
     const ba = node("div", null, bar);
     ba.className = "record-actions";
-    const snapshot = () => JSON.stringify([contactInputs.map((i) => i.value), checks.map((c) => c.checked), ac.checked, Object.values(permissions).map((c) => c.checked), active.value]);
+    const snapshot = () => JSON.stringify([contactInputs.map((i) => i.value), checks.map((c) => c.checked), ac.checked, Object.values(permissions).map((c) => c.checked), active.value, feeFields.map(([,input])=>input.value)]);
     let initial = snapshot();
     const cancel = button(ba, "Annuler", () => reloadMember(false, true));
     const save = button(ba, u.pending_approval && !u.pack_invite_pending ? "Valider le membre" : "Enregistrer", async () => {
@@ -1073,7 +1081,7 @@ function openFleetManager(root,initial){
     };
     body.addEventListener("input", paint);
     body.addEventListener("change", paint);
-    if (protectedContact) for (const c of [...checks, ...Object.values(permissions)]) c.disabled = true;
+    if (protectedContact) for (const c of [...checks, ...Object.values(permissions),...feeFields.map(([,input])=>input)]) c.disabled = true;
     paint();
   }
   async function openMemberProfile(u, startTab = "exp") {
@@ -1275,7 +1283,7 @@ function openFleetManager(root,initial){
       /* 4. Modèles + derniers vols */
       const lower = node("div", null, content);
       lower.className = "ppq-profile-columns";
-      const machines = block(lower, "Activité par modèle", "Toutes les années");
+      const machines = block(lower, "Activité par machine", "Par modèle lorsqu’il est renseigné, sinon par immatriculation");
       if (!e.models.length) node("p", "Aucun vol attribué.", machines).className = "hint";
       const max = Math.max(1, ...e.models.map((x) => x.minutes));
       for (const m of e.models) {
@@ -1341,7 +1349,7 @@ function openFleetManager(root,initial){
         draw();
       } catch (e) { note.hidden = false; note.textContent = e.message; }
     }
-    await load(false);
+    await load(true);
   }
 
 

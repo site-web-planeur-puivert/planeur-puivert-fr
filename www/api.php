@@ -192,7 +192,7 @@ function clubCapacity($db,$rows,$members,$day){$present=[];$groups=[];$priority=
 function stageSlot($s,$start,$end,$lodging,$min=null){stageDates($start,$end);if($start<$s['start']||$end>$s['end']||($min!==null&&$start<$min)||($lodging&&$start===$end))bad('Dates hors stage ou départ trop proche pour une nuitée.');}
 function stageOverlap($a,$b){return $a['start']<=$b['end']&&$b['start']<=$a['end'];}
 function removeClubMember(&$db,$id){
- unset($db['dietary'][$id]);
+ unset($db['dietary'][$id],$db['member_releases'][$id]);
  $m=findrow($db['users'],$id);if(!$m)bad('Membre introuvable.',404);if(!empty($m['is_superadmin']))bad('Compte super administrateur protégé.',403);
  $db['users']=array_values(array_filter($db['users'],fn($x)=>$x['id']!==$id));
  $db['carpools']=array_values(array_filter($db['carpools']??[],fn($r)=>$r['driver_id']!==$id));foreach($db['carpools'] as &$r)$r['passengers']=array_values(array_filter($r['passengers'],fn($pid)=>$pid!==$id));unset($r);$db['blackbook']=array_values(array_filter($db['blackbook']??[],fn($e)=>$e['member_id']!==$id));
@@ -579,6 +579,72 @@ function ppqPassengerDates($db,$id,$day,$before='23:59:59',$exclude=0){
 }
 function ppqPassengerCount($db,$id,$day,$before='23:59:59',$exclude=0){return count(ppqPassengerDates($db,$id,$day,$before,$exclude));}
 function ppqPassengerExpiry($db,$id){$dates=ppqPassengerDates($db,$id,date('Y-m-d'),date('H:i:s'));return isset($dates[2])?date('Y-m-d',strtotime($dates[2].' +90 days')):null;}
+function ppqExperienceFleet($db){
+ $out=[];
+ foreach($db['fleet']??[] as $key=>$m){
+  if(!is_array($m))continue;
+  $reg=(string)($m['reg']??$m['aircraft']??(is_string($key)?$key:''));
+  if($reg==='')continue;
+  $out[$reg]=['reg'=>$reg,'model'=>(string)($m['model']??''),'category'=>(string)($m['category']??($reg==='F-CHCB'?'TMG':($reg==='F-GPPQ'?'REMORQUEUR':'PLANEUR')))];
+ }
+ return $out;
+}
+function ppqExperienceData($db,$id){
+ $today=date('Y-m-d');$cutoff=date('Y-m-d',strtotime('-90 days'));$year=substr($today,0,4);$twoYears=date('Y-m-d',strtotime('-24 months'));
+ $fleet=ppqExperienceFleet($db);$zero=array_fill_keys(['minutes','glider_minutes','tmg_minutes','flights','solo','cdb_minutes','dual_minutes','instruction_minutes','tow','tow_cent','tow_missing','winch','launch_winch','launch_tow'],0);
+ $periods=['total'=>$zero,'year'=>$zero,'recent'=>$zero];$models=[];$last=[];$launchDates=['Treuil'=>[],'Remorqué'=>[]];$observed=[];$solo=null;$launchObserved=[];
+ $time=fn($v)=>preg_match('/^([01][0-9]|2[0-3]):[0-5][0-9](?::[0-5][0-9])?$/D',(string)$v)?(int)substr($v,0,2)*60+(int)substr($v,3,2):null;
+ foreach($db['flight_board']??[] as $r){
+  $day=$r['date']??'';$start=$time($r['departure']??'');$end=$time($r['arrival']??'');
+  if(!empty($r['demo'])||!dateok($day)||$day>$today||$start===null||$end===null||$end<$start)continue;
+  $reg=(string)($r['aircraft']??'');$type=(string)($r['type']??'');$launch=(string)($r['launch']??'');$delta=$end-$start;
+  $pilot=(int)($r['pilot_id']??0)===$id;$second=(int)($r['second_id']??0)===$id&&in_array($type,['Instruction','À deux'],true);
+  $operator=(int)($r['operator_id']??0)===$id;$isTow=$reg==='F-GPPQ'||($fleet[$reg]['category']??'')==='REMORQUEUR';$isTmg=$reg==='F-CHCB'||($fleet[$reg]['category']??'')==='TMG';
+  $keys=['total'];if(substr($day,0,4)===$year)$keys[]='year';if($day>=$cutoff)$keys[]='recent';
+  foreach($keys as $k){
+   $p=&$periods[$k];
+   if($operator&&$launch==='Remorqué'&&!$isTow){$p['tow']++;$c=$r['hundredths']??'';if($c!==''&&ctype_digit((string)$c))$p['tow_cent']+=(int)$c;else $p['tow_missing']++;}
+   if($operator&&$launch==='Treuil')$p['winch']++;
+   if(!$isTow&&($pilot||$second)){
+    $p['flights']++;$p['minutes']+=$delta;$p[$isTmg?'tmg_minutes':'glider_minutes']+=$delta;
+    if($pilot){$p['cdb_minutes']+=$delta;if($type==='Solo')$p['solo']++;if($type==='Instruction')$p['instruction_minutes']+=$delta;if(!$isTmg&&$launch==='Treuil')$p['launch_winch']++;if(!$isTmg&&$launch==='Remorqué')$p['launch_tow']++;}
+    elseif($type==='Instruction')$p['dual_minutes']+=$delta;
+   }
+   unset($p);
+  }
+  if($isTow||(!$pilot&&!$second))continue;
+  $known=trim((string)($fleet[$reg]['model']??$r['model']??''));$model=$known!==''?$known:($reg?:'Machine inconnue');
+  $models[$model]??=['label'=>$model,'minutes'=>0,'flights'=>0];$models[$model]['minutes']+=$delta;$models[$model]['flights']++;
+  $last[]=['date'=>$day,'departure'=>$r['departure'],'model'=>$model,'aircraft'=>$reg,'type'=>$type,'position'=>$pilot?'Pilote':($type==='Instruction'?'Instruction reçue':'Second pilote'),'launch'=>$launch,'minutes'=>$delta];
+  if($pilot&&!$isTmg&&isset($launchDates[$launch])&&$day>=$twoYears)$launchDates[$launch][]=$day;
+  if($pilot&&!$isTmg&&$type==='Solo'){
+   if($solo===null||$day<$solo['date'])$solo=['date'=>$day,'manual'=>false];
+   if($known!==''&&(!isset($observed[$known])||$day<$observed[$known]['date']))$observed[$known]=['model'=>$known,'date'=>$day,'source'=>'observed'];
+   if(isset($launchDates[$launch])){$label=$launch==='Remorqué'?'Remorquage':$launch;if(!isset($launchObserved[$label])||$day<$launchObserved[$label]['date'])$launchObserved[$label]=['model'=>$label,'date'=>$day,'source'=>'observed'];}
+  }
+ }
+ $launches=[];foreach($launchDates as $name=>$dates){rsort($dates);$launches[$name]=['count'=>count($dates),'expiry'=>isset($dates[4])?date('Y-m-d',strtotime($dates[4].' +24 months')):null];}
+ $manual=$db['member_releases'][$id]??[];
+ foreach(['type'=>&$observed,'launch'=>&$launchObserved] as $kind=>&$rows){foreach($manual[$kind]??[] as $model=>$r){if(!empty($r['deleted']))unset($rows[$model]);else $rows[$model]=['model'=>$model,'date'=>$r['date']??'','source'=>'manual'];}}unset($rows);
+ if(isset($manual['solo']))$solo=$manual['solo'];
+ usort($last,fn($a,$b)=>strcmp($b['date'].' '.$b['departure'],$a['date'].' '.$a['departure']));
+ $docs=[];foreach($db['personal_docs'][$id]??[] as $d)$docs[]=array_intersect_key($d,array_flip(['type','valid_until']));
+ return ['experience'=>['today'=>$today,'periods'=>$periods,'launches'=>$launches,'passenger_count'=>ppqPassengerCount($db,$id,$today,date('H:i:s')),'passenger_expiry'=>ppqPassengerExpiry($db,$id),'models'=>array_values($models),'last'=>array_slice($last,0,8),'docs'=>$docs],'fleet'=>array_values($fleet),'releases'=>array_values($observed),'launch_releases'=>array_values($launchObserved),'cutoff'=>$cutoff,'solo'=>$solo];
+}
+function ppqExperienceAction(&$db,$a,$u){
+ if(empty($u['is_admin']))bad('Droits insuffisants.',403);
+ $id=num('id');$target=findrow($db['users'],$id);if(!$target)bad('Membre introuvable.',404);
+ if($a==='member_release_list')return ppqExperienceData($db,$id);
+ if(!empty($target['is_admin'])&&$id!==(int)$u['id']&&empty($u['is_superadmin']))bad('Droits insuffisants.',403);
+ if(!in_array($a,['member_release_save','member_release_delete'],true))bad('Action inconnue',404);
+ $kind=val('kind',10);if(!in_array($kind,['type','launch','solo'],true))bad('Type invalide.');
+ $model=val('model',320,$kind!=='solo');if($kind==='launch'&&!in_array($model,['Treuil','Remorquage'],true))bad('Mode invalide.');
+ $date=val('date',10,false);if($date!==''&&(!dateok($date)||$date>date('Y-m-d')))bad('Date invalide.');
+ $entry=$a==='member_release_delete'?['deleted'=>true]:['date'=>$date,'manual'=>true];
+ if($kind==='solo')$db['member_releases'][$id]['solo']=$entry;else $db['member_releases'][$id][$kind][$model]=$entry;
+ return ['ok'=>true];
+}
+
 function ppqViWarnings($db,$people,$viewer,$day){
  $privileged=!empty($viewer['is_admin'])||!empty($viewer['is_superadmin'])||array_intersect(['instructeur','responsable_plateforme'],$viewer['roles']??[]);
  foreach($people as &$person){
@@ -744,6 +810,7 @@ if($a==='reserve_mode'){
 }
 if($a==='reserve'){$n=num('nombre');if($n>4)bad('Nombre de vols invalide');$email=val('email');if(!filter_var($email,FILTER_VALIDATE_EMAIL))bad('Adresse e-mail invalide');$mode=val('mode');if(!in_array($mode,['Espèces','Billetweb','Non choisi'],true))bad('Mode invalide');$ref=val('reference',64);if(!preg_match('/^PV-[A-Z0-9-]{8,60}$/D',$ref))bad('Référence invalide');foreach($db['reservations'] as &$existing)if($existing['reference']===$ref){if(empty($_SESSION['vi_drafts'][$ref])||$existing['paiement']!=='En attente'||in_array($existing['statut'],['Confirmé','Annulé','Effectué'],true))bad('Réservation déjà enregistrée');if(!empty($existing['bw_test_ref'])){if(strcasecmp($existing['email'],$email)!==0||(int)$existing['nombre']!==$n)bad('Un paiement est déjà en cours.',409);return ['reference'=>$ref];}$patch=['email'=>$email,'nombre'=>$n,'mode'=>$mode];foreach(['prenom'=>100,'nom'=>100,'tel'=>50,'poids'=>150,'dispo'=>250,'message'=>1000] as $k=>$len)$patch[$k]=($k==='tel'?normalizeViPhone(val($k,$len)):val($k,$len,!in_array($k,['message','dispo'],true)));$existing=array_replace($existing,$patch);$existing['abandon_consent']=val('abandon_consent',1,false)==='1';$existing['abandon_since']=time();return ['reference'=>$ref];}unset($existing);if(count($db['reservations'])>=2000)bad('Limite de la démonstration atteinte');$x=['id'=>nextid($db,'reservations'),'reference'=>$ref,'email'=>$email,'mode'=>$mode,'nombre'=>$n,'paiement'=>'En attente','statut'=>'En attente','created_at'=>gmdate('c')];foreach(['prenom'=>100,'nom'=>100,'tel'=>50,'poids'=>150,'dispo'=>250,'message'=>1000] as $k=>$len)$x[$k]=($k==='tel'?normalizeViPhone(val($k,$len)):val($k,$len,!in_array($k,['message','dispo'],true)));$now=time();$db['reserve_limits']??=[];foreach($db['reserve_limits'] as $k=>$l)if($l['time']<$now-900)unset($db['reserve_limits'][$k]);$keys=['ip:'.hash('sha256',$_SERVER['REMOTE_ADDR']??''),'email:'.hash('sha256',strtolower($email))];foreach($keys as $k)if(($db['reserve_limits'][$k]['n']??0)>=5)bad('Trop de demandes. Réessayez dans 15 minutes.',429);foreach($keys as $k){$db['reserve_limits'][$k]??=['time'=>$now,'n'=>0];$db['reserve_limits'][$k]['n']++;}$x['abandon_consent']=val('abandon_consent',1,false)==='1';$x['abandon_since']=time();$db['reservations'][]=$x;$_SESSION['vi_drafts'][$ref]=true;return ['reference'=>$ref,'url'=>null];}
 if(!$u)bad('Connexion requise',403);
+if(str_starts_with($a,'member_release_'))return ppqExperienceAction($db,$a,$u);
 if(str_starts_with($a,'msg_')){require_once __DIR__.'/messagerie.php';return ppqMessages($db,$a,$u,$admin);}
 if(str_starts_with($a,'personal_doc_')){
  $uid=(int)$u['id'];$db['personal_docs']??=[];$db['personal_docs'][$uid]??=[];$docs=&$db['personal_docs'][$uid];

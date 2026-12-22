@@ -451,6 +451,7 @@
   }
 
   window.ppqMessages={
+    prepareTo(contact){stopPoll();current=null;mode='new';draft={to:[contact],subject:'',text:'',docs:[]};},
     init(c){ctx=c;startBadge();},
     open(){root=document.getElementById('messagesRoot');if(!root||!ctx)return;if(mode==='thread'&&!current)mode='list';
       root.replaceChildren(el('p',null,'hint','Chargement…'));
