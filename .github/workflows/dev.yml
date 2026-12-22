@@ -11,7 +11,15 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  validate:
+    if: github.ref == 'refs/heads/dev'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: php -l www/api.php && node --check www/assets/js/members-club.js
+      - run: php tests/stage-lodging.php
   deploy:
+    needs: validate
     # Lancement manuel accepté uniquement depuis la branche dev.
     if: github.ref == 'refs/heads/dev'
     uses: ./.github/workflows/deploy.yml
