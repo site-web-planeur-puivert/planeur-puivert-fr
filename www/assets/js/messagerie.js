@@ -86,6 +86,13 @@
   const field=(parent,label,attrs={})=>{const l=el('label',parent,'msg-form-row');el('span',l,'',label);const i=el(attrs.tag||'input',l);for(const [k,v] of Object.entries(attrs))if(k!=='tag')i[k]=v;return i;};
 
   /* ---------- rendu principal ---------- */
+  // Historique : une conversation ouverte = une étape, le retour du navigateur ramène à la liste.
+  const track=(view,id)=>{const n=window.ppqMemberNav;n?.write('messages',{view,id},!!n.route()?.view);};
+  function toList(refresh){
+    current=null;mode='list';stopPoll();shell();
+    const go=()=>{window.ppqMemberNav?.write('messages');if(refresh)loadList().catch(fail);};
+    if(window.ppqMemberNav)window.ppqMemberNav.back('messages',{},go);else go();
+  }
   function shell(){
     if(!root)return;
     root.replaceChildren();
@@ -140,12 +147,12 @@
   }
   function confirmDelete(t){
     sheet([{icon:'🗑',label:'Supprimer',sub:'La conversation et son historique disparaissent pour vous. Elle est effacée du site quand tous les participants l’ont supprimée.',danger:true,fn:async()=>{
-      try{await ctx.api('msg_delete',{id:t.id});if(current?.id===t.id){current=null;mode='list';stopPoll();}await loadList();}catch(e){fail(e)}}}],'Supprimer « '+title(t)+' » ?');
+      try{await ctx.api('msg_delete',{id:t.id});if(current?.id===t.id)toList(true);else await loadList();}catch(e){fail(e)}}}],'Supprimer « '+title(t)+' » ?');
   }
   function paintThread(main){
     const t=current;
     const head=el('header',main,'msg-head');
-    btn(head,'‹',()=>{mode='list';current=null;stopPoll();shell()},'msg-back').setAttribute('aria-label','Retour aux messages');
+    btn(head,'‹',()=>toList(),'msg-back').setAttribute('aria-label','Retour aux messages');
     const who=btn(head,'',()=>groupInfo(t),'msg-head-who');who.title='Infos de la conversation';
     avatar(who,others(t).length?others(t):t.members);
     const tt=el('span',who,'msg-head-title');
@@ -243,7 +250,7 @@
   }
   function paintCompose(main){
     const head=el('header',main,'msg-head');
-    btn(head,'‹',()=>{mode='list';shell()},'msg-back').setAttribute('aria-label','Retour aux messages');
+    btn(head,'‹',()=>toList(),'msg-back').setAttribute('aria-label','Retour aux messages');
     el('strong',head,'msg-head-title','Nouveau message');
     const form=el('div',main,'msg-compose');
     const nameRow=el('label',null,'msg-field');el('span',nameRow,'msg-label','Nom :');
@@ -309,7 +316,7 @@
       catch(err){fail(err)}finally{go.disabled=false}
     };
   }
-  async function done(r){me=r.me;current=r.thread;mode='thread';await loadList(true);startPoll();}
+  async function done(r){me=r.me;current=r.thread;mode='thread';track('thread',current.id);await loadList(true);startPoll();}
   // Envoi d'un contenu spécial : dans la conversation ouverte, ou dans une nouvelle avec les destinataires choisis.
   async function sendSpecial(threadId,data){
     if(threadId)return done(await ctx.api('msg_send',{thread:threadId,...data}));
@@ -409,7 +416,7 @@
       const adder=el('div',body,'msg-compose msg-info-add');el('span',adder,'msg-form-label','Ajouter des personnes');
       const inp=recipientsField(adder,add,null,t.members.map(p=>p.id));setTimeout(()=>inp.blur(),60);
       const danger=el('div',body,'msg-info-danger');
-      if(t.members.length>2)btn(danger,'Quitter le groupe',()=>{close();sheet([{label:'Quitter le groupe',danger:true,fn:async()=>{try{await ctx.api('msg_leave',{id:t.id});current=null;mode='list';stopPoll();await loadList();}catch(e){fail(e)}}}],'Vous ne recevrez plus les messages de ce groupe.');},'msg-danger-link');
+      if(t.members.length>2)btn(danger,'Quitter le groupe',()=>{close();sheet([{label:'Quitter le groupe',danger:true,fn:async()=>{try{await ctx.api('msg_leave',{id:t.id});toList(true);}catch(e){fail(e)}}}],'Vous ne recevrez plus les messages de ce groupe.');},'msg-danger-link');
       btn(danger,'Supprimer la conversation',()=>{close();confirmDelete(t);},'msg-danger-link');
       return {name};
     },async({name})=>{
@@ -429,11 +436,11 @@
   async function openThread(id){
     try{const r=await ctx.api('msg_get',{id});me=r.me;
       if(current?.id!==id)draft={to:[],subject:'',text:'',docs:[]};
-      current=r.thread;mode='thread';const t=threads.find(x=>x.id===id);if(t)t.unread=0;
+      current=r.thread;mode='thread';track('thread',id);const t=threads.find(x=>x.id===id);if(t)t.unread=0;
       setBadge(threads.reduce((s,x)=>s+x.unread,0));shell();startPoll();}
     catch(e){fail(e)}
   }
-  function compose(){current=null;stopPoll();if(mode!=='new')draft={to:[],subject:'',text:'',docs:[]};mode='new';shell();}
+  function compose(){current=null;stopPoll();if(mode!=='new')draft={to:[],subject:'',text:'',docs:[]};mode='new';track('new');shell();}
   function stopPoll(){clearInterval(poll);poll=0;}
   function busy(){return document.querySelector('.msg-overlay')||(document.activeElement?.closest?.('.msg-composer')&&draft.text);}
   function startPoll(){
@@ -453,9 +460,13 @@
   window.ppqMessages={
     prepareTo(contact){stopPoll();current=null;mode='new';draft={to:[contact],subject:'',text:'',docs:[]};},
     init(c){ctx=c;startBadge();},
-    open(){root=document.getElementById('messagesRoot');if(!root||!ctx)return;if(mode==='thread'&&!current)mode='list';
-      root.replaceChildren(el('p',null,'hint','Chargement…'));
-      loadList().then(()=>{if(current)return openThread(current.id)}).catch(e=>{root?.replaceChildren(el('p',null,'hint','Messagerie indisponible : '+e.message))});},
+    open(route){root=document.getElementById('messagesRoot');if(!root||!ctx)return;
+      let wanted=null;
+      if(route){stopPoll();wanted=route.view==='thread'?route.id:null;if(wanted===null||String(current?.id)!==wanted)current=null;mode=route.view==='new'?'new':current?'thread':'list';}
+      if(mode==='thread'&&!current)mode='list';
+      if(mode==='new')track('new');
+      if(root.childElementCount)shell();else root.replaceChildren(el('p',null,'hint','Chargement…'));
+      loadList().then(()=>{const id=current?.id??threads.find(t=>String(t.id)===wanted)?.id;if(id!=null&&mode!=='new')return openThread(id)}).catch(e=>{root?.replaceChildren(el('p',null,'hint','Messagerie indisponible : '+e.message))});},
     close(){stopPoll();for(const o of document.querySelectorAll('.msg-overlay'))o.remove();if(root)root.replaceChildren();root=null;},
     reset(){this.close();clearInterval(badgeTimer);threads=[];contacts=null;current=null;mode='list';draft={to:[],subject:'',text:'',docs:[]};setBadge(0);}
   };
