@@ -28,7 +28,7 @@ window.createMemberHub = ({api,go,account,allowed}) => {
   let uid=null,epoch=0,selected=[],day='';
   const get=(k,f)=>{try{return JSON.parse(localStorage.getItem('puivert.hub.'+uid+'.'+k))??f}catch{return f}};
   const set=(k,v)=>{try{localStorage.setItem('puivert.hub.'+uid+'.'+k,JSON.stringify(v))}catch{}};
-  const bar=make('div',home,'hub-head'),identity=make('div',bar,'hub-identity');
+  const bar=make('div',home,'hub-head'),avatar=make('div',bar,'dir-avatar hub-avatar'),identity=make('div',bar,'hub-identity');
   const meta=make('small',identity),greeting=make('h2',identity),controls=make('div',bar,'hub-controls');
   const favorites=make('div',home,'hub-pins');
   const panel=make('dialog',lib,'hub-dialog');panel.setAttribute('aria-label','Mes raccourcis');
@@ -73,7 +73,7 @@ window.createMemberHub = ({api,go,account,allowed}) => {
   function add(text,open,tone){btn(alerts,text,open,'hub-alert '+tone)}
   function reset(){
     epoch++;if(panel.open)panel.close();panel.replaceChildren();
-    for(const el of [alerts,favorites,meta,greeting,booking])el.replaceChildren();
+    for(const el of [avatar,alerts,favorites,meta,greeting,booking])el.replaceChildren();
     selected=[];uid=null;applyTheme(false);
     for(const el of document.querySelectorAll('#puActions button'))el.style.removeProperty('order');
   }
@@ -86,6 +86,13 @@ window.createMemberHub = ({api,go,account,allowed}) => {
     if(id('towDayHome'))id('towDayHome').style.order=roles.includes('remorqueur')?'-4':'-2';
     if(id('myFlightsHome411'))id('myFlightsHome411').style.order='-3';
   }
+  // Photo du membre connecté, sinon ses initiales comme dans l'annuaire.
+  function paintAvatar(photo){
+    const u=account();avatar.replaceChildren();avatar.setAttribute('aria-hidden','true');
+    if(photo){const img=make('img',avatar);img.alt='';img.src=photo;return;}
+    const names=[u?.prenom,u?.nom].filter(Boolean);
+    avatar.textContent=(names.length?names:[u?.username||'•']).map(x=>x[0].toUpperCase()).join('');
+  }
   async function load(data){
     if(uid==null||home.hidden||lib.hidden)return;
     const token=++epoch;
@@ -96,6 +103,7 @@ window.createMemberHub = ({api,go,account,allowed}) => {
     if(stay)btn(booking,'Chambre '+stay.room+' réservée · '+fmt(stay.start)+' – '+fmt(stay.end),()=>go('room',stay),'hub-alert ok');
     const jobs=[];
     const request=(action,params,success,fail)=>jobs.push(api(action,params).then(x=>{if(current())success(x)}).catch(()=>{if(current())fail()}));
+    request('member_account_get',{},d=>paintAvatar(d.profile?.photo),()=>{if(!avatar.hasChildNodes())paintAvatar('')});
     request('my_flights_list',{date},d=>{
       const incomplete=d.rows.filter(r=>!r.type||r.type==='non renseigné'||!r.launch||!Number(r.pilot_id)||
         (['Instruction','À deux'].includes(r.type)&&!Number(r.second_id))||(r.type==='VI'&&!Number(r.vi_id))||(r.type==='VI perso'&&!r.passenger));
