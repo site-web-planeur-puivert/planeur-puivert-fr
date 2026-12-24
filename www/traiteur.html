@@ -1,0 +1,49 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Repas · Les Planeurs de Puivert</title>
+<link rel="preload" href="assets/fonts/dm-sans.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="assets/css/polices.css?v=0529"><style>
+*{box-sizing:border-box}body{margin:0;background:#f6f7f8;color:#182a38;font:var(--fs-16)/1.5 var(--f-body)}main{max-width:850px;margin:auto;padding:36px 5%}header{color:#486e8d;font-weight:600}h1{font-size:clamp(var(--fs-28),5vw,var(--fs-36));letter-spacing:-.04em;margin:8px 0}article,form{padding:20px;margin:18px 0;background:white;border:1px solid #dfe6ea;border-radius:20px}form{max-width:440px}input,button{padding:12px 16px;font:inherit;border:1px solid #b8cad5;border-radius:12px}input{display:block;width:100%;margin:8px 0 16px}button{background:#355f80;color:white;font-weight:600;cursor:pointer}button+button{background:transparent;color:#365f7d;margin-left:10px}h2{font-size:var(--fs-22);margin:0 0 10px;text-transform:capitalize}h3{margin:0 0 8px;color:#395e78;font-size:var(--fs-18)}section{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));gap:16px}section>div{border-top:1px solid #dfe6ea;padding-top:12px}p{margin:4px 0;overflow-wrap:anywhere}#status{margin-top:16px}.show-password{display:flex;align-items:center;gap:8px;margin:0 0 16px}.show-password input{width:auto;margin:0;accent-color:#355f80}input[readonly]{background:#eef2f5;color:#516575}button:disabled{opacity:.55;cursor:wait}
+</style></head>
+<body><main><header>Les Planeurs de Puivert</header><h1>Repas du club</h1>
+<form hidden><label>Identifiant<input value="traiteur" readonly autocomplete="username"></label><label>Mot de passe<input id="cateringPassword" required type="password" autocomplete="current-password"></label><label class="show-password"><input type="checkbox" id="showPassword"> Afficher le mot de passe</label><button type="submit">Se connecter</button></form>
+<nav hidden><button id="refresh">Actualiser</button><button id="exit">Déconnexion</button></nav>
+<p id="status" role="status">Chargement…</p><div id="days"></div></main>
+<script>
+const $=s=>document.querySelector(s),form=$('form'),days=$('#days'),statusLine=$('#status'),password=$('#cateringPassword'),nav=$('nav'),submit=form.querySelector('button');
+let csrf='',busy=false,authenticated=false;
+function add(parent,type,text){const e=document.createElement(type);e.textContent=text;parent.append(e);return e}
+async function request(action,pw=''){
+ for(let attempt=0;attempt<2;attempt++){
+  if(!csrf){const bootstrap=await fetch('api.php?a=catering_session',{cache:'no-store',credentials:'same-origin'});if(!bootstrap.ok)throw Error('Connexion au serveur indisponible.');csrf=(await bootstrap.json()).csrf;if(!csrf)throw Error('Session indisponible.');}
+  const response=await fetch('api.php?a=catering_'+action,{method:'POST',credentials:'same-origin',cache:'no-store',body:new URLSearchParams({csrf,password:pw})});
+  const data=await response.json();
+  if(response.status===403&&attempt===0){csrf='';continue;}
+  if(!response.ok){const e=Error(data.error||'Connexion indisponible.');e.code=response.status;throw e;}return data;
+ }
+}
+function loginView(message=''){authenticated=false;form.hidden=false;nav.hidden=true;days.replaceChildren();statusLine.textContent=message;}
+function render(data){
+ const rows=Object.entries(data.days||{});days.replaceChildren();
+ statusLine.textContent=rows.length?'Repas confirmés · Aujourd’hui et les 13 prochains jours':'Aucun repas confirmé sur les 14 prochains jours.';
+ for(const [date,meals] of rows){
+  const card=add(days,'article','');add(card,'h2',new Date(date+'T12:00:00').toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'}));
+  const grid=add(card,'section','');for(const [key,title] of [['lunch','Déjeuner'],['dinner','Dîner']]){
+   const col=add(grid,'div',''),groups=meals[key]||{};add(col,'h3',title+' · '+Object.values(groups).reduce((a,b)=>a+Number(b),0));
+   for(const [need,n] of Object.entries(groups))add(col,'p',n+' × '+(need||'Sans précision'));
+  }
+ }
+}
+async function load(action='list'){
+ if(busy)return;busy=true;submit.disabled=true;statusLine.textContent='Chargement…';
+ try{
+  if(action==='logout'){await request('logout');password.value='';loginView();return;}
+  if(action==='login'){
+   await request('login',password.value.trim());authenticated=true;password.value='';form.hidden=true;nav.hidden=false;
+  }
+  const data=await request('list');authenticated=true;form.hidden=true;nav.hidden=false;render(data);
+ }catch(e){
+  if(e.code===401||e.code===429||!authenticated)loginView(action==='list'&&e.code===401?'':e.message);
+  else statusLine.textContent='Connexion réussie. Impossible de charger les repas : '+e.message+' Réessayez.';
+ }finally{busy=false;submit.disabled=false;}
+}
+form.onsubmit=e=>{e.preventDefault();load('login')};$('#refresh').onclick=()=>load();$('#exit').onclick=()=>load('logout');$('#showPassword').onchange=e=>password.type=e.target.checked?'text':'password';
+window.onpagehide=()=>{days.replaceChildren();password.value=''};window.onpageshow=()=>load();
+</script></body></html>
