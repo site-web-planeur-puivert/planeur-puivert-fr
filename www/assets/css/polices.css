@@ -13,8 +13,10 @@
 button,input,select,textarea{font-family:inherit}
 b,strong{font-weight:700}
 small{font-size:var(--fs-14)}
-/* Immatriculations, heures et durées : carnet de vol, parc et mécanique. */
+/* Immatriculations, heures et durées : carnet de vol, planche, parc et mécanique. */
 #flightLogRoot .log-table tr:has(td:nth-child(8)) td:is(:nth-child(2),:nth-child(n+6)),
-.ppq-fleet-row strong,.mech-machine,.mech-row-top strong{font-family:var(--f-mono)}
+.ppq-fleet-row strong,.mech-machine,.mech-row-top strong,
+#ppqBoardPage .board-flight-info>strong,#ppqBoardPage .board-flight-times>:is(strong,span){font-family:var(--f-mono)}
+#ppqBoardPage #boardRows .board-flight-times>strong{letter-spacing:0}
 /* Titre du menu membres : tient sur une ligne. */
 #workspace #workspaceLabel{letter-spacing:0;white-space:nowrap}
