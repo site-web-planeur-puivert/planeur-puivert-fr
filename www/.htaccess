@@ -1,0 +1,8 @@
+# Adresses des onglets (/tarifs, /membres…) : toutes servent index.html, qui affiche le bon.
+# Même liste que PATHS au début d'index.html.
+<IfModule mod_rewrite.c>
+ RewriteEngine On
+ RewriteBase /
+ RewriteRule ^(vol-decouverte|nous-rejoindre|le-club|medias|tarifs|membres|reservation|histoire|performances|briefing|pack|pack-3|pack-6|paiement-vi|paiement-confirme|mentions-legales|confidentialite|cookies|report-bug)/$ /$1 [R=302,L]
+ RewriteRule ^(vol-decouverte|nous-rejoindre|le-club|medias|tarifs|membres|reservation|histoire|performances|briefing|pack|pack-3|pack-6|paiement-vi|paiement-confirme|mentions-legales|confidentialite|cookies|report-bug)$ /index.html [L]
+</IfModule>
