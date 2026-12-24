@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 
-<html><head><meta charset="utf-8"/><meta content="width=device-width,initial-scale=1,viewport-fit=cover" name="viewport"/><script>document.documentElement.classList.add("ppq-consent-wait");setTimeout(function(){document.documentElement.classList.remove("ppq-consent-wait")},3000);</script><link rel="preload" href="assets/fonts/dm-sans.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="assets/css/polices.css?v=0529"><link rel="preload" href="assets/fonts/departure-mono.woff2" as="font" type="font/woff2" crossorigin><style id="ppq-530">/* Pages publiques : petits titres en Departure Mono tapés lettre par lettre, une fois chacun, à leur arrivée à l'écran. */
+<html><head><meta charset="utf-8"/><meta content="width=device-width,initial-scale=1,viewport-fit=cover" name="viewport"/><script>document.documentElement.classList.add("ppq-consent-wait");setTimeout(function(){document.documentElement.classList.remove("ppq-consent-wait")},3000);</script><link rel="preload" href="assets/fonts/dm-sans.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="assets/css/polices.css?v=0529"><link rel="preload" href="assets/fonts/departure-mono.woff2" as="font" type="font/woff2" crossorigin><style id="ppq-530">/* Pages publiques : petits titres en Departure Mono tapés lettre par lettre, une fois par visite de la page, à leur arrivée à l'écran. */
 html.ppq-type-boot main>[data-view]:not(#v-membres) .eyebrow,.ppq-type-wait,.ppq-type-rest{visibility:hidden}
 .ppq-typed{animation:none!important}
 .ppq-type-on::after{content:"";position:absolute;width:.55em;height:1.1em;margin:.25em 0 0 .12em;background:currentColor}
@@ -1171,8 +1171,16 @@ const io=new IntersectionObserver(es=>{for(const e of es)if(e.isIntersecting){io
 const els=[...document.querySelectorAll('main>[data-view]:not(#v-membres) :is(.eyebrow,.stepno,.machine-type)')].filter(e=>!e.childElementCount&&e.textContent.trim()&&!e.closest('.booking-success'));
 for(const el of els)el.classList.add('ppq-typed','ppq-type-wait');
 root.classList.remove('ppq-type-boot');
+// Chaque arrivée sur une page (onglet, onglet déjà ouvert, retour, balayage) relance l'effet.
+const views=new Set([...document.querySelectorAll('main>[data-view]')].map(v=>v.dataset.view));
+const route=h=>h.replace(/^#/,'').split(/[&?/]/)[0]||'accueil';
+let current=route(location.hash),ready=false;
+function rearm(){if(!ready)return;for(const el of els){io.unobserve(el);if(el.childElementCount)el.textContent=el.textContent;el.classList.add('ppq-type-wait');io.observe(el);}}
+addEventListener('hashchange',()=>{const r=route(location.hash);if(views.has(r)&&r!==current){current=r;rearm();}});
+document.addEventListener('click',e=>{const a=e.target.closest?.('a[href^="#"]');if(a&&route(a.hash)===current&&a.hash===(location.hash||'#accueil'))rearm();});
+addEventListener('pageshow',e=>{if(e.persisted)rearm();});
 const fonts=document.fonts?document.fonts.load('14px "Departure Mono"').catch(()=>{}):null;
-Promise.race([fonts,new Promise(r=>setTimeout(r,600))]).then(()=>{for(const el of els)io.observe(el);});
+Promise.race([fonts,new Promise(r=>setTimeout(r,600))]).then(()=>{ready=true;for(const el of els)io.observe(el);});
 })();</script>
 
 <footer class="site">
@@ -1184,7 +1192,7 @@ Promise.race([fonts,new Promise(r=>setTimeout(r,600))]).then(()=>{for(const el o
 </div>
 <p data-site-text="footer-15" style="margin-top:1.5rem">© <span data-site-text="footer-16" id="yr">2026</span> Les Planeurs de Puivert</p>
 </div>
-<nav class="privacy-links" aria-label="Informations juridiques"><a href="#mentions-legales">Mentions légales</a><a href="#confidentialite">Confidentialité</a><a href="#cookies">Cookies</a><button type="button" data-privacy-open>Gérer mes cookies</button><button type="button" id="ppqAccessibilityOpen" aria-haspopup="dialog">Accessibilité : non conforme</button><a id="bugReportLink" href="#report-bug" hidden>Reporter un bug</a></nav><div aria-label="Version du site" style="width:100%;text-align:center;font-size:var(--fs-12);opacity:.9;padding:8px 0 0;letter-spacing:.03em">Version 0.5.30 · Bêta</div></footer>
+<nav class="privacy-links" aria-label="Informations juridiques"><a href="#mentions-legales">Mentions légales</a><a href="#confidentialite">Confidentialité</a><a href="#cookies">Cookies</a><button type="button" data-privacy-open>Gérer mes cookies</button><button type="button" id="ppqAccessibilityOpen" aria-haspopup="dialog">Accessibilité : non conforme</button><a id="bugReportLink" href="#report-bug" hidden>Reporter un bug</a></nav><div aria-label="Version du site" style="width:100%;text-align:center;font-size:var(--fs-12);opacity:.9;padding:8px 0 0;letter-spacing:.03em">Version 0.5.31 · Bêta</div></footer>
 <div aria-label="Photo agrandie" hidden="" id="lb" role="dialog"><img alt=""><button class="btn small primary" id="lbClose" type="button">Fermer</button></img></div>
 <div hidden="" id="toast" role="status"></div>
 <script id="ppq-session-renewal-343">(()=>{
