@@ -277,6 +277,7 @@ async function openMyAccount(){
  });
  button(actions,'Désactiver',async()=>{if(confirm('Désactiver le compte traiteur ?')){await api('catering_disable');accessState.textContent='Compte inactif';out.textContent='Accès désactivé.';}});
  }
+ if(memberHub){const display=node('section',null,root);display.className='admin-surface account-security';node('h3','Affichage',display);node('p','Réglage enregistré sur cet appareil.',display).className='hint';const group=node('div',null,display);group.className='dir-privacy account-switch-group';const night=accountSwitch(group,'Mode sombre',memberHub.isNight());night.onchange=()=>memberHub.setNight(night.checked);}
  const mailCard=node('section',null,root);mailCard.className='admin-surface account-security ppq-mail-prefs';
  node('h3','Notifications par e-mail',mailCard);node('p','Choisissez les notifications que vous souhaitez recevoir. Les messages indispensables à la sécurité de votre compte et à vos réservations restent actifs.',mailCard).className='hint';
  const mailForm=node('form',null,mailCard),mailChecks={};const prefs=d.mail_preferences||{};
@@ -601,7 +602,7 @@ let memberHub;
 function setupHub(){
  if(!user||!window.createMemberHub||!$('#puActions'))return;
  if(!memberHub){
-  memberHub=window.createMemberHub({api,account:()=>user,allowed:k=>!!user&&tabAllowed(user,k),
+  memberHub=window.createMemberHub({api,account:()=>user,
     go:(k,value)=>{
       if(!user)return;
       if(k==='room')return run(()=>showMemberRoom(value));
