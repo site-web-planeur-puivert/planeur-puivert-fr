@@ -1206,7 +1206,7 @@ let k='notices';try{k=sessionStorage.getItem('ppqNewsTab')||k}catch(e){}show(k);
 :is(#v-initiation,#v-rejoindre) .ppq-turns li:last-child{min-height:0;padding-bottom:0}
 :is(#v-initiation,#v-rejoindre) .ppq-turns li::before{position:absolute;top:0;left:0;z-index:1;box-sizing:border-box;width:52px;height:52px;display:grid;place-items:center;border:2px solid var(--md-primary);border-radius:50%;background:var(--md-background);color:var(--md-primary);font:400 var(--fs-22)/1 var(--f-mono)}
 :is(#v-initiation,#v-rejoindre) .ppq-turns li:nth-child(even)::before{left:36px}
-:is(#v-initiation,#v-rejoindre) .ppq-turns h3{font:400 var(--fs-16)/1.4 var(--f-mono);letter-spacing:0;margin-bottom:.3rem}
+:is(#v-initiation,#v-rejoindre) .ppq-turns h3{font:400 var(--fs-16)/1.4 var(--f-mono);letter-spacing:0;margin-bottom:.3rem;text-wrap:wrap}
 :is(#v-initiation,#v-rejoindre) .ppq-turns svg{position:absolute;top:26px;left:26px;width:36px;height:100%;overflow:visible;pointer-events:none}
 :is(#v-initiation,#v-rejoindre) .ppq-turns li:nth-child(even) svg{transform:scaleX(-1)}
 :is(#v-initiation,#v-rejoindre) .ppq-turns path{fill:none;stroke:var(--md-primary);stroke-width:2;vector-effect:non-scaling-stroke}
@@ -1220,24 +1220,30 @@ let k='notices';try{k=sessionStorage.getItem('ppqNewsTab')||k}catch(e){}show(k);
 :is(#v-initiation,#v-rejoindre) .ppq-turns li:nth-child(even) svg{left:auto;right:calc(100% + 54px)}
 }
 #v-rejoindre .ppq-turns li::before{background:var(--soft)}
-/* Apparition : classes posées par ppq-530-js ; sans lui, tout est visible. */
-:is(#v-initiation,#v-rejoindre) .ppq-turns-anim li:not(.is-on){opacity:0}
-:is(#v-initiation,#v-rejoindre) .ppq-turns-anim li:not(.is-on) svg{clip-path:inset(0 -4px 100% -4px)}
-:is(#v-initiation,#v-rejoindre) .ppq-turns-anim li.is-on{transition:opacity .45s ease}
-:is(#v-initiation,#v-rejoindre) .ppq-turns-anim li.is-on svg{clip-path:inset(0 -4px 0 -4px);transition:clip-path .7s ease .25s}
+/* Le tracé avance et recule avec le défilement : sa pointe reste aux 3/4 de l'écran. Classes posées par ppq-530-js ; sans lui, tout est visible. */
+:is(#v-initiation,#v-rejoindre) .ppq-turns-anim li{opacity:0;transition:opacity .45s ease .2s;view-timeline:--ppq-turn block;view-timeline-inset:auto 25%}
+:is(#v-initiation,#v-rejoindre) .ppq-turns-anim li.is-on{opacity:1;transition-delay:0s}
+:is(#v-initiation,#v-rejoindre) .ppq-turns-anim svg{clip-path:inset(0 -4px 100% -4px)}
+@supports(animation-timeline:view()){
+:is(#v-initiation,#v-rejoindre) .ppq-turns-anim svg{animation:ppqTurn linear both;animation-timeline:--ppq-turn;animation-range:entry calc(0% + 26px) entry calc(100% + 26px)}
+@keyframes ppqTurn{from{clip-path:inset(0 -4px 100% -4px)}to{clip-path:inset(0 -4px 0 -4px)}}
+}
 </style>
 <script id="ppq-530-js">(()=>{
 const root=document.documentElement;if(!root.classList.contains('ppq-type-boot'))return;
 const STEP=27,BLINK=1000;
-function type(el){
- const text=el.textContent,on=document.createElement('span'),rest=document.createElement('span');
- on.className='ppq-type-on';rest.className='ppq-type-rest';rest.textContent=text;el.replaceChildren(on,rest);el.classList.remove('ppq-type-wait');
- const t0=performance.now();let n=0;
+// back : efface lettre par lettre, en repartant de ce qui est affiché.
+function type(el,back){
+ const text=el.textContent,shown=el.querySelector('.ppq-type-on')?.textContent.length??(back?text.length:0),end=back?0:text.length;
+ const on=document.createElement('span'),rest=document.createElement('span');let n=shown;
+ on.className='ppq-type-on';rest.className='ppq-type-rest';on.textContent=text.slice(0,n);rest.textContent=text.slice(n);el.replaceChildren(on,rest);el.classList.remove('ppq-type-wait');
+ const t0=performance.now();
  requestAnimationFrame(function tick(now){
   if(on.parentNode!==el)return; // texte remplacé entre-temps (éditeur du site)
-  const k=Math.min(text.length,Math.max(0,Math.floor((now-t0)/STEP)));
+  const d=Math.max(0,Math.floor((now-t0)/STEP)),k=back?Math.max(0,shown-d):Math.min(end,shown+d);
   if(k!==n){n=k;on.textContent=text.slice(0,n);rest.textContent=text.slice(n);}
-  if(n<text.length)return requestAnimationFrame(tick);
+  if(n!==end)return requestAnimationFrame(tick);
+  if(back)return;
   on.classList.add('ppq-type-end');
   setTimeout(()=>{if(on.parentNode===el)el.textContent=text;},BLINK);
  });}
@@ -1245,18 +1251,23 @@ const io=new IntersectionObserver(es=>{for(const e of es)if(e.isIntersecting){io
 const els=[...document.querySelectorAll('main>[data-view]:not(#v-membres) :is(.eyebrow,.stepno,.machine-type)')].filter(e=>!e.childElementCount&&e.textContent.trim()&&!e.closest('.booking-success'));
 for(const el of els)el.classList.add('ppq-typed','ppq-type-wait');
 root.classList.remove('ppq-type-boot');
-// Étapes reliées par un tracé (.ppq-turns) : l'une après l'autre à leur arrivée à l'écran, titre tapé en même temps.
-const steps=[...document.querySelectorAll('.ppq-turns>li')],GAP=450;
-let queue=[],timer=0;
+// Étapes reliées par un tracé (.ppq-turns) : chacune apparaît quand la pointe du tracé l'atteint, et s'efface quand on remonte.
+const steps=[...document.querySelectorAll('.ppq-turns>li')];
 for(const li of steps){li.parentNode.classList.add('ppq-turns-anim');li.querySelector('h3').classList.add('ppq-typed');}
-function next(){const li=queue.shift();if(!li){timer=0;return;}li.classList.add('is-on');type(li.querySelector('h3'));timer=setTimeout(next,GAP);}
-const stepIo=new IntersectionObserver(es=>{for(const e of es)if(e.isIntersecting){stepIo.unobserve(e.target);queue.push(e.target);}if(queue.length&&!timer)next();},{rootMargin:'0px 0px -18% 0px'});
-function rearmSteps(){clearTimeout(timer);timer=0;queue=[];for(const li of steps){stepIo.unobserve(li);const h=li.querySelector('h3');if(h.childElementCount)h.textContent=h.textContent;li.classList.remove('is-on');stepIo.observe(li);}}
+const stepIo=new IntersectionObserver(es=>{for(const {target:li,isIntersecting:on} of es)if(on!==li.classList.contains('is-on')){li.classList.toggle('is-on',on);type(li.querySelector('h3'),!on);}},{rootMargin:'99999px 0px -25% 0px'});
+// Navigateurs sans animation-timeline (Firefox, anciens Safari) : même tracé, calculé ici.
+if(steps.length&&!CSS.supports('animation-timeline:view()')){
+ let asked=false;
+ const draw=()=>{asked=false;const tip=innerHeight*.75;for(const li of steps){const svg=li.querySelector('svg'),b=li.getBoundingClientRect();if(!svg||!b.height)continue;
+  svg.style.clipPath=`inset(0 -4px ${100*Math.min(1,Math.max(0,1-(tip-b.top-26)/b.height))}% -4px)`;}};
+ const ask=()=>{if(!asked){asked=true;requestAnimationFrame(draw);}};
+ for(const t of ['scroll','resize','hashchange'])addEventListener(t,ask,{passive:true});ask();
+}
 // Chaque arrivée sur une page (onglet, onglet déjà ouvert, retour, balayage) relance l'effet.
 const views=new Set([...document.querySelectorAll('main>[data-view]')].map(v=>v.dataset.view));
 const route=h=>h.replace(/^#/,'').split(/[&?/]/)[0]||'accueil';
 let current=route(ppqLoc.hash),ready=false;
-function rearm(){if(!ready)return;for(const el of els){io.unobserve(el);if(el.childElementCount)el.textContent=el.textContent;el.classList.add('ppq-type-wait');io.observe(el);}rearmSteps();}
+function rearm(){if(!ready)return;for(const el of els){io.unobserve(el);if(el.childElementCount)el.textContent=el.textContent;el.classList.add('ppq-type-wait');io.observe(el);}}
 addEventListener('hashchange',()=>{const r=route(ppqLoc.hash);if(views.has(r)&&r!==current){current=r;rearm();}});
 document.addEventListener('click',e=>{const a=e.target.closest?.('a[href]'),h=a&&ppqLoc.of(a.href);if(h&&route(h)===current&&h===(ppqLoc.hash||'#accueil'))rearm();});
 addEventListener('pageshow',e=>{if(e.persisted)rearm();});
@@ -1273,7 +1284,7 @@ Promise.race([fonts,new Promise(r=>setTimeout(r,600))]).then(()=>{ready=true;for
 </div>
 <p data-site-text="footer-15" style="margin-top:1.5rem">© <span data-site-text="footer-16" id="yr">2026</span> Les Planeurs de Puivert</p>
 </div>
-<nav class="privacy-links" aria-label="Informations juridiques"><a href="/mentions-legales">Mentions légales</a><a href="/confidentialite">Confidentialité</a><a href="/cookies">Cookies</a><button type="button" data-privacy-open>Gérer mes cookies</button><button type="button" id="ppqAccessibilityOpen" aria-haspopup="dialog">Accessibilité : non conforme</button><a id="bugReportLink" href="/report-bug" hidden>Reporter un bug</a></nav><div aria-label="Version du site" style="width:100%;text-align:center;font-size:var(--fs-12);opacity:.9;padding:8px 0 0;letter-spacing:.03em">Version 0.5.34 · Bêta</div></footer>
+<nav class="privacy-links" aria-label="Informations juridiques"><a href="/mentions-legales">Mentions légales</a><a href="/confidentialite">Confidentialité</a><a href="/cookies">Cookies</a><button type="button" data-privacy-open>Gérer mes cookies</button><button type="button" id="ppqAccessibilityOpen" aria-haspopup="dialog">Accessibilité : non conforme</button><a id="bugReportLink" href="/report-bug" hidden>Reporter un bug</a></nav><div aria-label="Version du site" style="width:100%;text-align:center;font-size:var(--fs-12);opacity:.9;padding:8px 0 0;letter-spacing:.03em">Version 0.5.35 · Bêta</div></footer>
 <div aria-label="Photo agrandie" hidden="" id="lb" role="dialog"><img alt=""><button class="btn small primary" id="lbClose" type="button">Fermer</button></img></div>
 <div hidden="" id="toast" role="status"></div>
 <script id="ppq-session-renewal-343">(()=>{
