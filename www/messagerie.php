@@ -84,7 +84,26 @@ function ppqMessagesRun(&$db,$a,$u,$admin=false){
  $find=function($id)use(&$threads,$uid){foreach($threads as $i=>$t)if($t['id']===$id&&in_array($uid,$t['members'],true))return $i;bad('Conversation introuvable.',404);};
  $full=function($i)use(&$db,$uid){return ['thread'=>ppqMsgThread($db,$db['msg_threads'][$i],$uid,true),'me'=>$uid];};
  $recipients=function($key)use(&$db,$uid){$to=ppqMsgIds($key,200);foreach($to as $id)if($id===$uid||!ppqMsgEligible(findrow($db['users'],$id)))bad('Destinataire invalide.');return $to;};
- if($a==='msg_unread')return ['unread'=>ppqMsgUnread($db,$uid)];
+ if($a==='msg_unread'){
+  // Return only the newest visible, genuinely unread incoming message for this member.
+  // This read-only summary never changes the conversation read pointer.
+  $count=0;$latest=null;$latestTime=null;
+  foreach($threads as $t){
+   if(!in_array($uid,$t['members'],true))continue;
+   $read=(int)($t['read'][(string)$uid]??0);
+   foreach(ppqMsgVisible($t,$uid) as $x){
+    if((int)$x['id']<=$read||(int)$x['from']===$uid||(int)$x['from']===0||($x['kind']??'')==='deleted')continue;
+    $count++;
+    if(!empty($t['hidden'][(string)$uid]))continue;
+    $at=strtotime($x['at']);
+    if($latest===null||$at>$latestTime){
+     $latestTime=$at;$latest=['thread_id'=>$t['id'],'from'=>(int)$x['from'],'text'=>ppqMsgPreview($x),'at'=>$x['at']];
+    }
+   }
+  }
+  if($latest!==null){$sender=findrow($db['users'],$latest['from']);$latest['from_name']=$sender?ppqMsgName($sender):'Ancien membre';}
+  return ['unread'=>$count,'latest_unread'=>$latest];
+ }
  if($a==='msg_contacts'){
   $rows=[];foreach($db['users'] as $m)if(ppqMsgEligible($m)&&(int)$m['id']!==$uid)$rows[]=['id'=>(int)$m['id'],'name'=>ppqMsgName($m),'roles'=>array_values($m['roles']??[])];
   usort($rows,fn($x,$y)=>strcoll($x['name'],$y['name']));return ['contacts'=>$rows,'me'=>$uid];

@@ -14,7 +14,7 @@ button,input,select,textarea{font-family:inherit}
 b,strong{font-weight:700}
 small{font-size:var(--fs-14)}
 /* Immatriculations, heures et durées : carnet de vol, planche, parc et mécanique. */
-#flightLogRoot .log-table tr:has(td:nth-child(8)) td:is(:nth-child(2),:nth-child(n+6)){font-family:var(--f-mono)}
+#flightLogRoot .log-table tr:has(td:nth-child(8)) td:is(:nth-child(2),:nth-child(n+6)){font-family:var(--f-body);font-variant-numeric:tabular-nums}
 .ppq-fleet-row strong,.mech-machine,.mech-row-top strong,
 #ppqBoardPage :is(.board-machine-head strong,.board-flight-info>strong,.board-flight-times>:is(strong,span)){font-family:var(--f-body)}
 #ppqBoardPage .board-flight-times>:is(strong,span){font-variant-numeric:tabular-nums}

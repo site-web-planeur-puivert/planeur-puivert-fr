@@ -40,7 +40,10 @@
   }
   async function refreshBadge(){
     if(!ctx||!ctx.account()||document.hidden)return;
-    try{setBadge((await ctx.api('msg_unread')).unread)}catch{}
+    const uid=ctx.account()?.id;
+    try{const data=await ctx.api('msg_unread');if(ctx.account()?.id!==uid)return;setBadge(data.unread);
+      document.dispatchEvent(new CustomEvent('ppq-message-preview',{detail:{uid,data}}));
+    }catch{}
   }
   function startBadge(){clearInterval(badgeTimer);badgeTimer=setInterval(refreshBadge,60000);refreshBadge();}
 

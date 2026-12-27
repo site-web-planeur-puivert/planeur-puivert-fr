@@ -28,17 +28,29 @@ window.createMemberHub = ({api,go,account}) => {
     document.body.classList.toggle('hub-night-nav',night&&!lib.hidden);
     if(uid!=null)set('night',night);
   }
+  const unread=make('button',home,'hub-unread');unread.type='button';unread.hidden=true;
+  const dot=make('span',unread,'hub-unread-dot');dot.setAttribute('aria-hidden','true');
+  const copy=make('span',unread,'hub-unread-copy'),messageTitle=make('strong',copy,'hub-unread-title'),messagePreview=make('span',copy,'hub-unread-preview');
+  const arrow=make('span',unread,'hub-unread-arrow','›');arrow.setAttribute('aria-hidden','true');
+  let messageThread=null;
+  unread.onclick=()=>{if(messageThread!=null)go('message',messageThread)};
+  function paintUnread(d){
+    const m=d?.latest_unread;
+    messageThread=m?.thread_id??null;unread.hidden=messageThread==null;
+    messageTitle.textContent=m?'Message non lu · '+m.from_name:'';
+    messagePreview.textContent=m?.text||'';
+  }
   const alerts=make('div',home,'hub-alerts');
   alerts.setAttribute('aria-live','polite');
   const personal=home.querySelector('.member-personal-summary');
   const booking=make('div',personal,'hub-booking');
   home.classList.add('club-home');
-  home.prepend(bar,id('puBrief'),alerts);
+  home.prepend(bar,id('puBrief'),unread,alerts);
   function add(text,open,tone){btn(alerts,text,open,'hub-alert '+tone)}
   function reset(){
     epoch++;
     for(const el of [avatar,alerts,meta,greeting,booking])el.replaceChildren();
-    uid=null;applyTheme(false);
+    paintUnread(null);uid=null;applyTheme(false);
     for(const el of document.querySelectorAll('#puActions button'))el.style.removeProperty('order');
   }
   function identify(u,first){
@@ -66,6 +78,7 @@ window.createMemberHub = ({api,go,account}) => {
     if(stay)btn(booking,'Chambre '+stay.room+' réservée · '+fmt(stay.start)+' – '+fmt(stay.end),()=>go('room',stay),'hub-alert ok');
     const jobs=[];
     const request=(action,params,success,fail)=>jobs.push(api(action,params).then(x=>{if(current())success(x)}).catch(()=>{if(current())fail()}));
+    request('msg_unread',{},paintUnread,()=>paintUnread(null));
     request('member_account_get',{},d=>paintAvatar(d.profile?.photo),()=>{if(!avatar.hasChildNodes())paintAvatar('')});
     request('my_flights_list',{date},d=>{
       const incomplete=d.rows.filter(r=>!r.type||r.type==='non renseigné'||!r.launch||!Number(r.pilot_id)||
@@ -76,6 +89,9 @@ window.createMemberHub = ({api,go,account}) => {
     },()=>add('Mes vols · réessayer',()=>go('memberhome'),'info'));
     await Promise.allSettled(jobs);
   }
+  document.addEventListener('ppq-message-preview',e=>{
+    if(uid!=null&&uid===account()?.id&&e.detail?.uid===uid)paintUnread(e.detail.data);
+  });
   document.addEventListener('visibilitychange',()=>{
     if(!document.hidden&&uid&&!lib.hidden&&!home.hidden&&!lib.classList.contains('ppq-board-open')&&day&&day!==dateKey()){
       identify(account(),account().prenom||account().first_name||'');go('memberhome');
