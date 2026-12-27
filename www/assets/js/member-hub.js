@@ -20,7 +20,8 @@ window.createMemberHub = ({api,go,account}) => {
   const get=(k,f)=>{try{return JSON.parse(localStorage.getItem('puivert.hub.'+uid+'.'+k))??f}catch{return f}};
   const set=(k,v)=>{try{localStorage.setItem('puivert.hub.'+uid+'.'+k,JSON.stringify(v))}catch{}};
   const bar=make('div',home,'hub-head'),avatar=make('div',bar,'dir-avatar hub-avatar'),identity=make('div',bar,'hub-identity');
-  const meta=make('small',identity),greeting=make('h2',identity);
+  make('p',identity,'eyebrow','Mon espace');
+  const greeting=make('h2',identity),meta=make('small',identity);
   const isNight=()=>lib.classList.contains('hub-night');
   function applyTheme(night){
     lib.classList.toggle('hub-night',night);
