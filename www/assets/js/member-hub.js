@@ -19,7 +19,23 @@ window.createMemberHub = ({api,go,account}) => {
   let uid=null,epoch=0,day='';
   const get=(k,f)=>{try{return JSON.parse(localStorage.getItem('puivert.hub.'+uid+'.'+k))??f}catch{return f}};
   const set=(k,v)=>{try{localStorage.setItem('puivert.hub.'+uid+'.'+k,JSON.stringify(v))}catch{}};
-  const bar=make('div',home,'hub-head'),avatar=make('div',bar,'dir-avatar hub-avatar'),identity=make('div',bar,'hub-identity');
+  const top=make('div',home,'hub-topline'),bar=make('div',top,'hub-head'),avatar=make('div',bar,'dir-avatar hub-avatar'),identity=make('div',bar,'hub-identity');
+  const topActions=make('div',top,'hub-top-actions'),accountSlot=make('div',topActions,'hub-account-slot');
+  // Move the existing controls, not copies: their handlers and IDs remain unchanged.
+  const accountButtons=lib.querySelector('.member-account-buttons'),accountOrigin=accountButtons?.parentElement;
+  const desktopAccount=matchMedia('(min-width:1024px) and (hover:hover) and (pointer:fine)');
+  function syncAccountDock(){
+    const dock=desktopAccount.matches&&!home.hidden&&!lib.hidden&&!lib.classList.contains('ppq-board-open');
+    if(accountButtons&&accountOrigin){
+      const target=dock?accountSlot:accountOrigin;
+      if(accountButtons.parentElement!==target)target.append(accountButtons);
+      if(lib.classList.contains('hub-account-docked')!==dock)lib.classList.toggle('hub-account-docked',dock);
+    }
+  }
+  const accountObserver=new MutationObserver(syncAccountDock);
+  accountObserver.observe(home,{attributes:true,attributeFilter:['hidden']});
+  accountObserver.observe(lib,{attributes:true,attributeFilter:['hidden','class']});
+  desktopAccount.addEventListener('change',syncAccountDock);
   make('p',identity,'eyebrow','Mon espace');
   const greeting=make('h2',identity),meta=make('small',identity);
   const isNight=()=>lib.classList.contains('hub-night');
@@ -28,7 +44,7 @@ window.createMemberHub = ({api,go,account}) => {
     document.body.classList.toggle('hub-night-nav',night&&!lib.hidden);
     if(uid!=null)set('night',night);
   }
-  const unread=make('button',home,'hub-unread');unread.type='button';unread.hidden=true;
+  const unread=make('button',topActions,'hub-unread');unread.type='button';unread.hidden=true;
   const dot=make('span',unread,'hub-unread-dot');dot.setAttribute('aria-hidden','true');
   const copy=make('span',unread,'hub-unread-copy'),messageTitle=make('strong',copy,'hub-unread-title'),messagePreview=make('span',copy,'hub-unread-preview');
   const arrow=make('span',unread,'hub-unread-arrow','›');arrow.setAttribute('aria-hidden','true');
@@ -45,7 +61,7 @@ window.createMemberHub = ({api,go,account}) => {
   const personal=home.querySelector('.member-personal-summary');
   const booking=make('div',personal,'hub-booking');
   home.classList.add('club-home');
-  home.prepend(bar,id('puBrief'),unread,alerts);
+  home.prepend(top,id('puBrief'),alerts);syncAccountDock();
   function add(text,open,tone){btn(alerts,text,open,'hub-alert '+tone)}
   function reset(){
     epoch++;
