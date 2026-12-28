@@ -8,17 +8,17 @@ function ppqHistoryNorm(string $s): string {
  $ascii=false;
  return strtoupper(trim(preg_replace('/\s+/u',' ',$ascii!==false?$ascii:$s)??$s));
 }
-function ppqHistoryNameMap(array $users): array {
+function ppqHistoryNameMap(array $users,bool $includeHistorical=false): array {
  $map=[];foreach($users as $m){if(!empty($m['demo_stage_member'])||!empty($m['pack_pool_hidden'])||in_array(strtolower((string)($m['username']??'')),['admin','webmaster','traiteur'],true))continue;
  $first=trim((string)($m['prenom']??''));$last=trim((string)($m['nom']??''));if($first===''||$last==='')continue;
- foreach(array_unique([ppqHistoryNorm($last.' '.$first),ppqHistoryNorm($first.' '.$last)]) as $k)$map[$k][(int)$m['id']]=!empty($m['active'])&&empty($m['pending_approval']);}
+ foreach(array_unique([ppqHistoryNorm($last.' '.$first),ppqHistoryNorm($first.' '.$last)]) as $k)$map[$k][(int)$m['id']]=(!empty($m['active'])&&empty($m['pending_approval']))||($includeHistorical&&!empty($m['history_profile']));}
  return $map;
 }
 function ppqHistoryAccount(array $map,string $name): int {
  if($name==='')return 0;$ids=$map[ppqHistoryNorm($name)]??[];if(count($ids)!==1)return 0;$id=(int)array_key_first($ids);return $ids[$id]?$id:0;
 }
 function ppqHistoryLink(array &$db): int {
- if(empty($db['givav_history']))return 0;$map=ppqHistoryNameMap($db['users']??[]);$linked=0;
+ if(empty($db['givav_history'])||!empty($db['givav_history_link_paused']))return 0;$map=ppqHistoryNameMap($db['users']??[],true);$linked=0;
  foreach($db['flight_board']??[] as $i=>$r){if(empty($r['givav_key']))continue;foreach(['pilot','second','operator'] as $role){if(!empty($r[$role.'_id'])||!empty($r['history_manual_'.$role]))continue;$id=ppqHistoryAccount($map,(string)($r['history_'.$role.'_full']??''));if(!$id||($role==='second'&&$id===(int)($db['flight_board'][$i]['pilot_id']??0))||($role==='pilot'&&$id===(int)($db['flight_board'][$i]['second_id']??0)))continue;$db['flight_board'][$i][$role.'_id']=$id;$linked++;}}
  return $linked;
 }
@@ -42,7 +42,7 @@ function ppqHistoryCsv(string $csv): array {
 }
 // Reconciliation uses source identity or a unique date/aircraft/time match. No name-only match.
 function ppqHistoryImport(array &$db,string $csv,int $uid,bool $preview):array {
- $rows=ppqHistoryCsv($csv);$work=$db['flight_board']??[];$seq=max((int)($db['flight_board_seq']??0),...array_merge([0],array_column($work,'id')));$map=ppqHistoryNameMap($db['users']??[]);$byKey=[];$byDay=[];$byOrigin=[];$sourceByDay=[];
+ $rows=ppqHistoryCsv($csv);$work=$db['flight_board']??[];$seq=max((int)($db['flight_board_seq']??0),...array_merge([0],array_column($work,'id')));$map=ppqHistoryNameMap($db['users']??[],true);$byKey=[];$byDay=[];$byOrigin=[];$sourceByDay=[];
  foreach($rows as $r)$sourceByDay[$r['date'].'|'.$r['aircraft']][]=$r;
  foreach($work as $i=>$r){if(!empty($r['demo']))continue;if(!empty($r['givav_key']))$byOrigin[$r['givav_key']][]=$i;if(empty($r['departure']))continue;$key=($r['date']??'').'|'.($r['aircraft']??'');$byKey[$key.'|'.substr($r['departure'],0,5)][]=$i;$byDay[$key][]=$i;}
  $result=['total'=>count($rows),'added'=>0,'updated'=>0,'skipped'=>0,'conflicts'=>0,'unlinked'=>0,'linked'=>0,'types'=>[],'examples'=>[],'unlinked_people'=>0];$unlinkedPeople=[];
@@ -93,5 +93,5 @@ function ppqHistoryImport(array &$db,string $csv,int $uid,bool $preview):array {
   foreach(['pilot','second','operator'] as $role){if(!empty($actual[$role.'_id']))$result['linked']++;elseif($r['history_'.$role.'_label']!==''){$result['unlinked']++;$unlinkedPeople[ppqHistoryNorm($r['history_'.$role.'_full']?:$r['history_'.$role.'_label'])]=true;}}
  }
  $result['unlinked_people']=count($unlinkedPeople);
- if(!$preview){$db['flight_board']=$work;$db['flight_board_seq']=$seq;$db['givav_history']=true;ppqHistoryLink($db);}return $result;
+ if(!$preview){$db['flight_board']=$work;$db['flight_board_seq']=$seq;$db['givav_history']=true;$db['givav_history_link_paused']=false;ppqHistoryLink($db);}return $result;
 }
