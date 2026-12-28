@@ -72,6 +72,8 @@ body.hub-night-nav :is(#ppqPhoneDrawer,#ppqPhoneBar){background:var(--md-surface
 #libSection.hub-ready #workspace #clicClacRoot .cc-person{padding-block:7px;border-color:var(--hub-edge)}
 #libSection.hub-ready #workspace #clicClacRoot .cc-person:hover{background:var(--md-primary-container)}
 #libSection.hub-ready #workspace #ppqBoardPage #boardRows .board-row{border-radius:13px!important;border-inline-start:5px solid var(--md-outline)!important;box-shadow:var(--hub-shadow)!important}
+#libSection.hub-ready #workspace #ppqBoardPage #boardRows .board-row[data-state=complete]{border-inline-start-color:var(--md-success)!important}
+#libSection.hub-ready #workspace #ppqBoardPage #boardRows .board-row[data-state=ground]{border-inline-start-color:var(--md-gold)!important}
 #libSection.hub-ready #workspace #ppqBoardPage #boardRows .board-row[data-state=air]{border-inline-start-color:#308bd8!important;background:color-mix(in srgb,#308bd8 8%,var(--md-surface))!important}
 #libSection.hub-ready #workspace #ppqBoardPage #boardRows .board-row[data-state=land]{border-inline-start-color:#25966c!important;background:color-mix(in srgb,#25966c 7%,var(--md-surface))!important}
 #libSection.hub-ready #workspace #mechanicsRoot .mech-availability-row{border-radius:14px!important;border-inline-start:4px solid #25966c!important}
