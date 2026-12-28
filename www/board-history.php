@@ -40,12 +40,18 @@ function ppqHistoryCsv(string $csv): array {
  $out[]=$r;
  }fclose($fh);if(!$out)bad('CSV vide.');return $out;
 }
+// Same flight: departures within two minutes, or an overlap of more than half of the shorter flight.
+function ppqHistoryOverlap(array $a,array $b): bool {
+ $as=minutes($a['departure']);$bs=minutes($b['departure']);if(abs($as-$bs)<=2)return true;if(empty($a['arrival'])||empty($b['arrival']))return false;
+ $ae=minutes($a['arrival']);$be=minutes($b['arrival']);$common=min($ae,$be)-max($as,$bs);
+ return $common>0&&2*$common>min($ae-$as,$be-$bs);
+}
 // Reconciliation uses source identity or a unique date/aircraft/time match. No name-only match.
 function ppqHistoryImport(array &$db,string $csv,int $uid,bool $preview):array {
  $rows=ppqHistoryCsv($csv);$work=$db['flight_board']??[];$seq=max((int)($db['flight_board_seq']??0),...array_merge([0],array_column($work,'id')));$map=ppqHistoryNameMap($db['users']??[],true);$byKey=[];$byDay=[];$byOrigin=[];$sourceByDay=[];
  foreach($rows as $r)$sourceByDay[$r['date'].'|'.$r['aircraft']][]=$r;
  foreach($work as $i=>$r){if(!empty($r['demo']))continue;if(!empty($r['givav_key']))$byOrigin[$r['givav_key']][]=$i;if(empty($r['departure']))continue;$key=($r['date']??'').'|'.($r['aircraft']??'');$byKey[$key.'|'.substr($r['departure'],0,5)][]=$i;$byDay[$key][]=$i;}
- $result=['total'=>count($rows),'added'=>0,'updated'=>0,'skipped'=>0,'conflicts'=>0,'unlinked'=>0,'linked'=>0,'types'=>[],'examples'=>[],'unlinked_people'=>0];$unlinkedPeople=[];
+ $result=['total'=>count($rows),'added'=>0,'updated'=>0,'skipped'=>0,'conflicts'=>0,'resolved'=>0,'replaced'=>0,'unlinked'=>0,'linked'=>0,'types'=>[],'examples'=>[],'unlinked_people'=>0];$unlinkedPeople=[];
  foreach($rows as $r){$key=$r['givav_key'];$dayKey=$r['date'].'|'.$r['aircraft'];$type=$r['type'];$result['types'][$type]=($result['types'][$type]??0)+1;
   foreach(['pilot','second','operator'] as $role)$r[$role.'_id']=ppqHistoryAccount($map,$r['history_'.$role.'_full']);if($r['pilot_id']&&$r['pilot_id']===$r['second_id'])$r['second_id']=0;
   $match=null;$reason='';$candidates=[];$origin=$byOrigin[$key]??[];$exact=array_values(array_filter($byDay[$dayKey]??[],fn($i)=>substr($work[$i]['departure']??'',0,5)===substr($r['departure'],0,5)));
@@ -63,7 +69,11 @@ function ppqHistoryImport(array &$db,string $csv,int $uid,bool $preview):array {
     if($others===0)$match=$i;else{$reason='Le même vol du site correspond à plusieurs lignes GIVAV';$candidates=$near;}
    }elseif($near){$reason=count($possible)>1?'Plusieurs vols proches possibles':'Horaires trop différents ou vol proche déjà rattaché';$candidates=$near;}
   }
-  if($reason!==''){$result['conflicts']++;$result['examples'][]=['key'=>$key,'date'=>$r['date'],'aircraft'=>$r['aircraft'],'departure'=>$r['departure'],'arrival'=>$r['arrival'],'reason'=>$reason,'candidates'=>array_map(fn($i)=>['id'=>$work[$i]['id']??0,'departure'=>$work[$i]['departure']??'','arrival'=>$work[$i]['arrival']??'','type'=>$work[$i]['type']??'','historical'=>!empty($work[$i]['givav_key'])],$candidates)];continue;}
+  if($reason!==''){ // GIVAV is authoritative: complete the closest free flight, otherwise add the GIVAV flight. The sweep below removes leftovers.
+   $free=$origin?:array_values(array_filter($candidates,fn($i)=>empty($work[$i]['givav_key'])));
+   $gap=fn($i)=>abs(minutes($work[$i]['departure'])-minutes($r['departure']))+(empty($work[$i]['arrival'])?0:abs(minutes($work[$i]['arrival'])-minutes($r['arrival'])));
+   usort($free,fn($x,$y)=>$gap($x)<=>$gap($y)?:$x<=>$y);$match=$free[0]??null;$result['resolved']++;
+  }
   $r['source']='Import GIVAV';$r['launch_manual']=true;$r['launch_inferred']=false;
   if($match!==null){
    $before=$work[$match];$old=$before;
@@ -93,5 +103,15 @@ function ppqHistoryImport(array &$db,string $csv,int $uid,bool $preview):array {
   foreach(['pilot','second','operator'] as $role){if(!empty($actual[$role.'_id']))$result['linked']++;elseif($r['history_'.$role.'_label']!==''){$result['unlinked']++;$unlinkedPeople[ppqHistoryNorm($r['history_'.$role.'_full']?:$r['history_'.$role.'_label'])]=true;}}
  }
  $result['unlinked_people']=count($unlinkedPeople);
- if(!$preview){$db['flight_board']=$work;$db['flight_board_seq']=$seq;$db['givav_history']=true;$db['givav_history_link_paused']=false;ppqHistoryLink($db);}return $result;
+ // One aircraft cannot fly twice at once: a site flight overlapping a GIVAV flight is a duplicate. It is archived, not lost.
+ $sourceKeys=array_flip(array_column($rows,'givav_key'));$kept=[];$replaced=[];$owner=[];
+ foreach($work as $i=>$o){
+  $k=(string)($o['givav_key']??'');$duplicate=$k!==''&&isset($sourceKeys[$k])&&isset($owner[$k]);if($k!=='')$owner[$k]=true;
+  if($k===''&&empty($o['demo'])&&!empty($o['departure']))foreach($sourceByDay[($o['date']??'').'|'.($o['aircraft']??'')]??[] as $q)if(ppqHistoryOverlap($o,$q)){$duplicate=true;break;}
+  if($duplicate)$replaced[]=$o;else $kept[]=$o;
+ }
+ $result['replaced']=count($replaced);foreach($replaced as $o)$result['examples'][]=['date'=>$o['date'],'aircraft'=>$o['aircraft'],'departure'=>$o['departure'],'arrival'=>$o['arrival']??'','reason'=>'Doublon du site, remplacé par GIVAV','candidates'=>[]];
+ if(!$preview){
+  foreach($replaced as $o){$o['replaced_at']=date('c');$db['givav_replaced'][]=$o;if(!empty($o['ogn_key']))$db['board_ogn_deleted'][$o['ogn_key']]=true;}
+  $db['flight_board']=$kept;$db['flight_board_seq']=$seq;$db['givav_history']=true;$db['givav_history_link_paused']=false;ppqHistoryLink($db);}return $result;
 }
