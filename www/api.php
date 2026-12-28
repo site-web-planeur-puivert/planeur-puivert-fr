@@ -639,7 +639,7 @@ function ppqExperienceData($db,$id){
   $known=trim((string)($fleet[$reg]['model']??$r['model']??''));$model=$known!==''?$known:($reg?:'Machine inconnue');
   if(!$copilot){$models[$model]??=['label'=>$model,'minutes'=>0,'flights'=>0];$models[$model]['minutes']+=$delta;$models[$model]['flights']++;}
   $last[]=['date'=>$day,'departure'=>$r['departure'],'model'=>$model,'aircraft'=>$reg,'type'=>$type,'position'=>$pilot?'Pilote':($type==='Instruction'?'Instruction reçue':'Co-pilote'),'launch'=>$launch,'minutes'=>$delta];
-  if($pilot&&!$isTmg&&isset($launchDates[$launch])&&$day>=$twoYears)$launchDates[$launch][]=$day;
+  if($pilot&&!$isTmg&&isset($launchDates[$launch])&&$day>=$twoYears&&in_array($type,ppqPicTypes(),true))$launchDates[$launch][]=$day;
   if($pilot&&!$isTmg&&$type==='Solo'){
    if($solo===null||$day<$solo['date'])$solo=['date'=>$day,'manual'=>false];
    if($known!==''&&(!isset($observed[$known])||$day<$observed[$known]['date']))$observed[$known]=['model'=>$known,'date'=>$day,'source'=>'observed'];
@@ -682,7 +682,7 @@ function ppqPassengerAllowed($db,$id,$day,$before='23:59:59',$exclude=0){$m=find
 function ppqBoardSoloWarnings($db,$people,$viewer,$day){
  $privileged=!empty($viewer['access_board_manage'])||!empty($viewer['is_admin'])||!empty($viewer['is_superadmin'])||array_intersect(['instructeur','responsable_plateforme'],$viewer['roles']??[]);
  $cut=date('Y-m-d',strtotime($day.' -24 months'));$counts=[];
- foreach($db['flight_board']??[] as $r){$d=$r['date']??'';if(!empty($r['demo'])||$d<$cut||$d>$day||empty($r['departure'])||empty($r['arrival'])||!in_array($r['type']??'',['Solo','VI','À deux','Vol cadeau'],true)||in_array($r['aircraft']??'',['F-CHCB','F-GPPQ'],true)||!in_array($r['launch']??'',['Treuil','Remorqué'],true))continue;$id=(int)($r['pilot_id']??0);$mode=$r['launch'];$counts[$id][$mode]=($counts[$id][$mode]??0)+1;}
+ foreach($db['flight_board']??[] as $r){$d=$r['date']??'';if(!empty($r['demo'])||$d<$cut||$d>$day||empty($r['departure'])||empty($r['arrival'])||!in_array($r['type']??'',ppqPicTypes(),true)||in_array($r['aircraft']??'',['F-CHCB','F-GPPQ'],true)||!in_array($r['launch']??'',['Treuil','Remorqué'],true))continue;$id=(int)($r['pilot_id']??0);$mode=$r['launch'];$counts[$id][$mode]=($counts[$id][$mode]??0)+1;}
  foreach($people as &$person){$id=(int)$person['id'];if(!$privileged&&$id!==(int)($viewer['id']??0))continue;$medical='';$expired=false;foreach($db['personal_docs'][$id]??[] as $doc){$type=$doc['type']??'';$expiry=$doc['valid_until']??'';if($type==='medical')$medical=$expiry;if(in_array($type,['licence','spl','ppl'],true)&&$expiry!==''&&$expiry<$day)$expired=true;}$person['solo_warning']=$medical===''||$medical<$day||$expired;$person['solo_launch_ok']=['Treuil'=>($counts[$id]['Treuil']??0)>=5,'Remorqué'=>($counts[$id]['Remorqué']??0)>=5];}
  unset($person);return $people;
 }
