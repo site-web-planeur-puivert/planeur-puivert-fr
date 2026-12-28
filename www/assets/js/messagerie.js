@@ -161,6 +161,12 @@
     row.addEventListener('touchend',()=>finish(false));row.addEventListener('touchcancel',()=>finish(true));
   }
   function confirmDelete(t){
+    root?.querySelectorAll('.msg-swipe.open,.msg-swipe.drag').forEach(w=>{
+      const row=w.querySelector('.msg-row'),del=w.querySelector('.msg-swipe-del');
+      w.classList.remove('open','drag');
+      if(row){row.style.transition='none';row.style.transform='';requestAnimationFrame(()=>{row.style.transition='';});}
+      if(del)del.tabIndex=-1;
+    });
     sheet([{icon:'🗑',label:'Supprimer',sub:'La conversation et son historique disparaissent pour vous. Elle est effacée du site quand tous les participants l’ont supprimée.',danger:true,fn:async()=>{
       try{await ctx.api('msg_delete',{id:t.id});if(current?.id===t.id)toList(true);else await loadList();}catch(e){fail(e)}}}],'Supprimer « '+title(t)+' » ?');
   }
