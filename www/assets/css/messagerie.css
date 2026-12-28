@@ -141,7 +141,14 @@ body.ppq-msg-unread #ppqPhoneBar button[aria-controls=ppqPhoneDrawer]::after{con
 #libSection .msg-swipe .msg-row{transition:transform .25s cubic-bezier(.2,.8,.2,1),background .15s}
 #libSection .msg-swipe:is(.open,.drag) .msg-row{background:color-mix(in srgb,var(--md-surface,#fff) 94%,var(--md-primary,#176a9c))}
 #libSection .msg-swipe.open .msg-row{transform:translateX(-92px)}
-.msg-swipe:not(.open,.drag) .msg-swipe-del{visibility:hidden}
+#libSection .msg-swipe:not(.open,.drag) .msg-swipe-del{visibility:hidden!important;opacity:0!important;pointer-events:none!important}
+#libSection .msg-swipe:is(.open,.drag) .msg-swipe-del{visibility:visible!important;opacity:1!important;pointer-events:none!important}
+#libSection .msg-swipe.open .msg-swipe-del{pointer-events:auto!important}
+#libSection .msg-swipe{isolation:isolate}
+#libSection .msg-swipe .msg-swipe-del{z-index:0}
+#libSection .msg-swipe .msg-row{z-index:1;touch-action:pan-y;-webkit-tap-highlight-color:transparent}
+#libSection .msg-swipe:is(.open,.drag) .msg-row{background:var(--md-surface,#fff)!important}
+@media (max-width:767px){#libSection .msg-swipe .msg-row:not(.active){border-radius:0!important}#libSection .msg-swipe:not(.open,.drag) .msg-row{transform:none!important}}
 .msg-swipe-del::after{content:"Supprimer"}
 @media(hover:hover) and (pointer:fine){.msg-swipe-del{display:none!important}}
 #libSection .msg-head-who{all:unset;cursor:pointer;display:flex;align-items:center;gap:10px;min-width:0;flex:1;border-radius:10px;padding:2px 4px}

@@ -37,9 +37,10 @@ function clubSocialActions(&$db,$a,$u,$admin){
   if($a==='carpool_leave'){$r['passengers']=array_values(array_filter($r['passengers'],fn($id)=>$id!==$uid));return ['ok'=>true];}
   $driver=findrow($db['users'],$r['driver_id']);if(!$driver||empty($driver['active'])||$r['date']<$today||$r['driver_id']===$uid)bad('Ce trajet n’est pas disponible.');$r['passengers']=array_values(array_filter($r['passengers'],fn($id)=>!empty(findrow($db['users'],$id)['active'])));if(in_array($uid,$r['passengers'],true))return ['ok'=>true];if(count($r['passengers'])>=$r['seats'])bad('Ce trajet est complet.',409);$r['passengers'][]=$uid;return ['ok'=>true];
  }
+ if(str_starts_with($a,'blackbook_')&&!$admin)bad('Droits insuffisants',403);
  if($a==='blackbook_list'){
   $out=[];foreach($db['blackbook'] as $e){$m=findrow($db['users'],$e['member_id']);if(!$m)continue;$out[]=array_intersect_key($e,array_flip(['id','member_id','reason','detail','date','done_at','automatic']))+['name'=>clubName($m)];}
-  usort($out,fn($x,$y)=>strcasecmp($x['name'],$y['name'])?:strcmp($x['date'],$y['date'])?:($x['id']<=>$y['id']));$members=[];if($admin)foreach($db['users'] as $m)if(empty($m['demo_stage_member']))$members[]=['id'=>$m['id'],'name'=>clubName($m)];return ['entries'=>$out,'members'=>$members,'reasons'=>clubReasons(),'release_cutoff'=>ppqReleaseCutoff($db)];
+  usort($out,fn($x,$y)=>strcasecmp($x['name'],$y['name'])?:strcmp($x['date'],$y['date'])?:($x['id']<=>$y['id']));$members=[];if($admin)foreach($db['users'] as $m)if(empty($m['demo_stage_member']))$members[]=['id'=>$m['id'],'name'=>clubName($m)];return ['entries'=>$out,'members'=>$members,'reasons'=>clubReasons(),'release_cutoff'=>function_exists('ppqReleaseCutoff')?ppqReleaseCutoff($db):null,'release_automation'=>function_exists('ppqReleaseCutoff')];
  }
  if(str_starts_with($a,'blackbook_')){
   if(!$admin)bad('Droits insuffisants',403);
