@@ -20,6 +20,7 @@ jobs:
       - run: php tests/stage-lodging.php
       - run: php tests/board-history.php
       - run: php tests/history-members.php
+      - run: php tests/plane-flights.php
   deploy:
     needs: validate
     # Lancement manuel accepté uniquement depuis la branche dev.

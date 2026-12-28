@@ -1,5 +1,6 @@
 <?php
 declare(strict_types=1);
+require_once __DIR__.'/plane-flights.php';
 // Historical data is accepted only from an authenticated club administrator.
 // This file contains no member/flight data; the uploaded CSV stays in private state.
 function ppqHistoryNorm(string $s): string {
@@ -94,6 +95,8 @@ function ppqHistoryImport(array &$db,string $csv,int $uid,bool $preview):array {
     if($r['passenger']!==''){if($type==='VI'&&((int)($old['vi_id']??0)<=0||ppqHistoryNorm((string)($old['passenger']??''))!==ppqHistoryNorm($r['passenger'])))$old['vi_id']=-2;$old['passenger']=$r['passenger'];}
     if($type!=='VI')$old['vi_id']=0;elseif(empty($old['vi_id']))$old['vi_id']=-2;
    }else{$old['vi_id']=0;if(!in_array($type,['Instruction','À deux'],true))$old['passenger']='';}
+   // GIVAV has no aeroplane flight types: keep those chosen on the site.
+   if(ppqIsPlane($old['aircraft']??'')&&in_array($before['type']??'',ppqPlaneTypes(),true)){$old['type']=$before['type'];$old['passenger']=$before['passenger']??'';}
    if($r['launch']!==''){$old['launch']=$r['launch'];$old['launch_manual']=true;$old['launch_inferred']=false;if($r['launch']!=='Remorqué'){$old['tow_aircraft']='';$old['hundredths']='';}else{if($r['tow_aircraft']!=='')$old['tow_aircraft']=$r['tow_aircraft'];if($r['hundredths']!=='')$old['hundredths']=$r['hundredths'];}}
    $old['source']='Import GIVAV';$old['ogn_manual']=true;
    // Avoid changing a row's audit metadata on a replay which makes no actual changes.
