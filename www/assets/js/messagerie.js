@@ -131,22 +131,34 @@
       const who=t.last&&t.last.from===me?'Vous : ':t.last&&others(t).length>1&&t.last.from?first(t.members.find(p=>p.id===t.last.from)?.name)+' : ':'';
       el('span',body,'msg-row-snippet',t.last?who+t.last.text:'');
       if(t.unread)el('span',r,'msg-dot').setAttribute('aria-label',t.unread+' non lu'+(t.unread>1?'s':''));
-      r.onclick=()=>{if(wrap.classList.contains('open')){wrap.classList.remove('open');return;}openThread(t.id)};
-      r.oncontextmenu=e=>{e.preventDefault();sheet([{icon:'🗑',label:'Supprimer la conversation',danger:true,fn:()=>confirmDelete(t)}],title(t));};
+      r.onclick=()=>{if(Number(r.dataset.swipeUntil||0)>Date.now())return;if(wrap.classList.contains('open')){wrap.classList.remove('open');del.tabIndex=-1;return;}openThread(t.id)};
+      r.oncontextmenu=e=>{e.preventDefault();if(matchMedia('(pointer:coarse)').matches)return;sheet([{icon:'🗑',label:'Supprimer la conversation',danger:true,fn:()=>confirmDelete(t)}],title(t));};
       swipeable(wrap,r,t);
     }
   }
-  // Balayer vers la gauche sur téléphone, comme dans Messages : révèle « Supprimer » ; un grand balayage propose directement la suppression.
+  // Un balayage horizontal révèle l’action. La suppression reste une action explicite.
   function swipeable(wrap,row,t){
-    let x0=0,y0=0,dx=0,lock=null;const W=92;
-    row.addEventListener('touchstart',e=>{const p=e.touches[0];x0=p.clientX;y0=p.clientY;dx=wrap.classList.contains('open')?-W:0;lock=null;row.style.transition='none';
-      for(const o of wrap.parentNode.querySelectorAll('.msg-swipe.open'))if(o!==wrap)o.classList.remove('open');},{passive:true});
-    row.addEventListener('touchmove',e=>{const p=e.touches[0],mx=p.clientX-x0,my=p.clientY-y0;
-      if(lock===null&&(Math.abs(mx)>8||Math.abs(my)>8))lock=Math.abs(mx)>Math.abs(my)*1.4?'x':'y';
-      if(lock!=='x')return;e.preventDefault();wrap.classList.add('drag');const base=wrap.classList.contains('open')?-W:0;dx=Math.min(0,Math.max(-row.offsetWidth*.8,base+mx));row.style.transform=`translateX(${dx}px)`;},{passive:false});
-    row.addEventListener('touchend',()=>{row.style.transition='';row.style.transform='';setTimeout(()=>wrap.classList.remove('drag'),260);if(lock!=='x')return;
-      if(dx<-row.offsetWidth*.55){wrap.classList.remove('open');confirmDelete(t);return;}
-      wrap.classList.toggle('open',dx<-W/2);});
+    let x0=0,y0=0,dx=0,base=0,lock=null,tracking=false,settle=0;
+    const del=wrap.querySelector('.msg-swipe-del'),width=()=>del.offsetWidth||92;
+    function setOpen(on){wrap.classList.toggle('open',on);del.tabIndex=on?0:-1;}
+    row.addEventListener('touchstart',e=>{
+      if(e.touches.length!==1)return;clearTimeout(settle);wrap.classList.remove('drag');
+      const p=e.touches[0];x0=p.clientX;y0=p.clientY;base=wrap.classList.contains('open')?-width():0;dx=base;lock=null;tracking=true;row.style.transition='none';
+      for(const o of wrap.parentNode.querySelectorAll('.msg-swipe.open'))if(o!==wrap){o.classList.remove('open');const b=o.querySelector('.msg-swipe-del');if(b)b.tabIndex=-1;}
+    },{passive:true});
+    row.addEventListener('touchmove',e=>{
+      if(!tracking||e.touches.length!==1)return;
+      const p=e.touches[0],mx=p.clientX-x0,my=p.clientY-y0;
+      if(lock===null&&(Math.abs(mx)>8||Math.abs(my)>8))lock=Math.abs(mx)>Math.abs(my)*1.3?'x':'y';
+      if(lock!=='x')return;
+      if(e.cancelable)e.preventDefault();wrap.classList.add('drag');dx=Math.min(0,Math.max(-width(),base+mx));row.style.transform='translateX('+dx+'px)';
+    },{passive:false});
+    function finish(cancelled){
+      if(!tracking)return;tracking=false;
+      if(lock==='x'){row.dataset.swipeUntil=String(Date.now()+350);setOpen(cancelled?base<0:dx<-width()/2);}
+      row.style.transition='';row.style.transform='';if(lock==='x')settle=setTimeout(()=>wrap.classList.remove('drag'),260);else wrap.classList.remove('drag');lock=null;
+    }
+    row.addEventListener('touchend',()=>finish(false));row.addEventListener('touchcancel',()=>finish(true));
   }
   function confirmDelete(t){
     sheet([{icon:'🗑',label:'Supprimer',sub:'La conversation et son historique disparaissent pour vous. Elle est effacée du site quand tous les participants l’ont supprimée.',danger:true,fn:async()=>{
