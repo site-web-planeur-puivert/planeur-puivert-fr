@@ -609,7 +609,7 @@ function ppqExperienceFleet($db){
 }
 function ppqExperienceData($db,$id){
  $today=date('Y-m-d');$cutoff=date('Y-m-d',strtotime('-90 days'));$year=substr($today,0,4);$twoYears=date('Y-m-d',strtotime('-24 months'));
- $fleet=ppqExperienceFleet($db);$zero=array_fill_keys(['minutes','glider_minutes','tmg_minutes','flights','solo','cdb_minutes','dual_minutes','instruction_minutes','tow','tow_cent','tow_missing','winch','launch_winch','launch_tow','copilot','copilot_minutes'],0);
+ $fleet=ppqExperienceFleet($db);$zero=array_fill_keys(['minutes','glider_minutes','tmg_minutes','flights','solo','cdb_minutes','dual_minutes','instruction_minutes','tow','tow_cent','tow_missing','winch','launch_winch','launch_tow','copilot','copilot_minutes','tow_minutes'],0);$towDays=['total'=>[],'year'=>[],'recent'=>[]];
  $periods=['total'=>$zero,'year'=>$zero,'recent'=>$zero];$models=[];$last=[];$launchDates=['Treuil'=>[],'Remorqué'=>[]];$observed=[];$solo=null;$launchObserved=[];
  $time=fn($v)=>preg_match('/^([01][0-9]|2[0-3]):[0-5][0-9](?::[0-5][0-9])?$/D',(string)$v)?(int)substr($v,0,2)*60+(int)substr($v,3,2):null;
  foreach($db['flight_board']??[] as $r){
@@ -621,7 +621,7 @@ function ppqExperienceData($db,$id){
   $keys=['total'];if(substr($day,0,4)===$year)$keys[]='year';if($day>=$cutoff)$keys[]='recent';
   foreach($keys as $k){
    $p=&$periods[$k];
-   if($operator&&$launch==='Remorqué'&&!$isTow){$p['tow']++;$c=$r['hundredths']??'';if($c!==''&&ctype_digit((string)$c))$p['tow_cent']+=(int)$c;else $p['tow_missing']++;}
+   if($operator&&$launch==='Remorqué'&&!$isTow){$p['tow']++;$c=$r['hundredths']??'';if($c!==''&&ctype_digit((string)$c)){$p['tow_cent']+=(int)$c;$tk=$day.'|'.(($r['tow_aircraft']??'')?:'F-GPPQ').'|'.(($r['departure_airfield']??'')?:'LFNW');$towDays[$k][$tk]=($towDays[$k][$tk]??0)+(int)$c;}else $p['tow_missing']++;}
    if($operator&&$launch==='Treuil')$p['winch']++;
    if(!$isTow&&$copilot){$p['copilot']++;$p['copilot_minutes']+=$delta;}
    elseif(!$isTow&&($pilot||$second)){
@@ -642,6 +642,7 @@ function ppqExperienceData($db,$id){
    if(isset($launchDates[$launch])){$label=$launch==='Remorqué'?'Remorquage':$launch;if(!isset($launchObserved[$label])||$day<$launchObserved[$label]['date'])$launchObserved[$label]=['model'=>$label,'date'=>$day,'source'=>'observed'];}
   }
  }
+ foreach($towDays as $k=>$days)foreach($days as $c)$periods[$k]['tow_minutes']+=(int)round($c*0.6);
  $launches=[];foreach($launchDates as $name=>$dates){rsort($dates);$launches[$name]=['count'=>count($dates),'expiry'=>isset($dates[4])?date('Y-m-d',strtotime($dates[4].' +24 months')):null];}
  $manual=$db['member_releases'][$id]??[];
  foreach(['type'=>&$observed,'launch'=>&$launchObserved] as $kind=>&$rows){foreach($manual[$kind]??[] as $model=>$r){if(!empty($r['deleted']))unset($rows[$model]);else $rows[$model]=['model'=>$model,'date'=>$r['date']??'','source'=>'manual'];}}unset($rows);
