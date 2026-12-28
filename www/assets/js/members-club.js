@@ -1161,6 +1161,13 @@ function openFleetManager(root,initial){
     ba.className = "record-actions";
     const snapshot = () => JSON.stringify([contactInputs.map((i) => i.value), checks.map((c) => c.checked), ac.checked, Object.values(permissions).map((c) => c.checked), active.value, feeFields.map(([,input])=>input.value)]);
     let initial = snapshot();
+    const rosterKey = (first,last) => [first,last].map(x => String(x||"").normalize("NFD").replace(/\p{M}/gu,"").replace(/œ/gi,"oe").replace(/æ/gi,"ae").replace(/’/g,"'").replace(/[‑–]/g,"-").trim().replace(/\s+/g," ").toUpperCase()).join("|");
+    const historicalDuplicate = () => {
+      if (protectedContact || historyOnly || u.history_profile || !u.email || u.demo_stage_member || u.is_superadmin) return false;
+      const key = rosterKey(firstEdit.value,lastEdit.value);
+      const matches = adminData.users.filter(x => Number(x.id)!==Number(u.id) && !x.demo_stage_member && !["admin","webmaster","traiteur"].includes(String(x.username||"").toLowerCase()) && rosterKey(x.prenom,x.nom)===key);
+      return matches.length===1 && !!matches[0].history_profile && !matches[0].history_claim_pending && !matches[0].email && !matches[0].active;
+    };
     const cancel = button(ba, "Annuler", () => reloadMember(false, true));
     const save = button(ba, u.pending_approval && !u.pack_invite_pending ? "Valider le membre" : "Enregistrer", async () => {
       if (save.disabled) return;
@@ -1182,8 +1189,21 @@ function openFleetManager(root,initial){
         f.set("birth_date", birthEdit.value);
       }
       save.disabled = true;
-      try { await api("user_edit", f); } finally { save.disabled = false; }
-      ppqToast("Fiche enregistrée");
+      let result;
+      try {
+        if (!protectedContact && !historyOnly && !u.history_profile && u.email && emailEdit.value.trim().toLowerCase()===String(u.email).toLowerCase()) {
+          const preview=await api("history_merge_preview",{id:u.id,prenom:firstEdit.value,nom:lastEdit.value});
+          if(preview.candidate){
+            const c=preview.candidate;
+            const qualification=(c.roles||[]).map(roleName).join(", ");
+            if(confirm("Fusionner la fiche historique « "+c.name+" » avec ce compte ?\n"+c.flights+" vol(s) rattaché(s). Les vols et qualifications seront conservés."+(qualification?"\nQualifications historiques : "+qualification:"")+"\nLe compte de connexion actuel sera conservé.")){
+              f.set("history_merge_id",c.id);
+            }else if(snapshot()===initial)return;
+          }else if(snapshot()===initial && !u.pending_approval){ppqToast("Aucune fiche historique unique à fusionner.");return;}
+        }
+        result=await api("user_edit", f);
+      } finally { save.disabled = false; }
+      ppqToast(result?.history_merged ? "Fiches fusionnées · vols et qualifications conservés" : "Fiche enregistrée");
       await reloadMember();
     });
     save.classList.add("primary");
@@ -1191,7 +1211,10 @@ function openFleetManager(root,initial){
       const dirty = snapshot() !== initial;
       bar.dataset.dirty = dirty ? "1" : "0";
       msg.textContent = dirty ? "Modifications non enregistrées" : u.pending_approval && !u.pack_invite_pending ? "Vérifiez la fiche, choisissez Actif puis validez." : "Aucune modification";
-      save.disabled = protectedContact || (!dirty && !(u.pending_approval && !u.pack_invite_pending));
+      const duplicate = historicalDuplicate();
+      if(duplicate)msg.textContent = dirty ? "Fiche historique correspondante · fusion proposée à l’enregistrement" : "Fiche historique correspondante";
+      save.textContent = duplicate && !dirty ? "Fusionner les fiches" : u.pending_approval && !u.pack_invite_pending ? "Valider le membre" : "Enregistrer";
+      save.disabled = protectedContact || (!dirty && !duplicate && !(u.pending_approval && !u.pack_invite_pending));
       cancel.hidden = !dirty;
     };
     body.addEventListener("input", paint);
