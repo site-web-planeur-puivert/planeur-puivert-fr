@@ -449,7 +449,16 @@ function rememberCookie($token,$expires){setcookie('puivert_remember',$token,['e
 function rememberKey(){ $v=$_COOKIE['puivert_remember']??'';return is_string($v)&&preg_match('/^[a-f0-9]{64}$/D',$v)?hash('sha256',$v):null; }
 function rememberRevoke(&$db){$k=rememberKey();if($k!==null)unset($db['remember_tokens'][$k]);rememberCookie('',time()-3600);}
 function rememberIssue(&$db,$u){$db['remember_tokens']??=[];foreach($db['remember_tokens'] as $k=>$r)if($r['expires']<=time())unset($db['remember_tokens'][$k]);$token=bin2hex(random_bytes(32));$expires=time()+30*86400;$db['remember_tokens'][hash('sha256',$token)]=['uid'=>$u['id'],'version'=>$u['auth_version']??0,'password'=>hash('sha256',$u['hash']),'expires'=>$expires];rememberCookie($token,$expires);}
-function rememberRestore(&$db){$k=rememberKey();if($k===null)return null;$r=$db['remember_tokens'][$k]??null;$u=$r?findrow($db['users'],$r['uid']):null;if(!$r||$r['expires']<=time()||!$u||!$u['active']||!empty($u['demo_stage_member'])||($u['auth_version']??0)!==$r['version']||!hash_equals($r['password'],hash('sha256',$u['hash']))){rememberRevoke($db);return null;}session_regenerate_id(true);$_SESSION['uid']=$u['id'];$_SESSION['auth_version']=$u['auth_version']??0;return $u;}
+function ppqRotateMemberSession(){
+ // Keep the previous session ID anonymous until normal garbage collection. A parallel
+ // request carrying that ID must not replace the new authenticated cookie with a fresh one.
+ $catering=$_SESSION['catering']??null;
+ unset($_SESSION['uid'],$_SESSION['auth_version'],$_SESSION['catering']);
+ if(!session_regenerate_id(false))bad('Impossible de renouveler la session.',503);
+ $_SESSION['csrf']=bin2hex(random_bytes(32));
+ if($catering!==null)$_SESSION['catering']=$catering;
+}
+function rememberRestore(&$db){$k=rememberKey();if($k===null)return null;$r=$db['remember_tokens'][$k]??null;$u=$r?findrow($db['users'],$r['uid']):null;if(!$r||$r['expires']<=time()||!$u||!$u['active']||!empty($u['demo_stage_member'])||($u['auth_version']??0)!==$r['version']||!hash_equals($r['password'],hash('sha256',$u['hash']))){rememberRevoke($db);return null;}ppqRotateMemberSession();$_SESSION['uid']=$u['id'];$_SESSION['auth_version']=$u['auth_version']??0;return $u;}
 function viNormalizeReservation(&$x){
  if(!in_array($x['statut'],['À confirmer','En attente','Confirmé'],true))return;
  if($x['paiement']==='Remboursé'){$x['statut']='Annulé';return;}
@@ -821,7 +830,7 @@ if($a==='login'&&strcasecmp(val('username'),'traiteur')===0){
  if(!empty($result['catering'])){unset($_SESSION['uid'],$_SESSION['auth_version']);rememberRevoke($db);}
  return $result;
 }
-if($a==='login'){$ip=hash('sha256',$_SERVER['REMOTE_ADDR']??'');$now=time();foreach($db['limits'] as $k=>$v)if($v['time']<$now-900)unset($db['limits'][$k]);$l=$db['limits'][$ip]??['time'=>$now,'n'=>0];if($l['n']>=10)bad('Trop de tentatives. Réessayez dans 15 minutes.',429);$name=val('username');$pw=val('password',72);foreach($db['users'] as $x)if((strcasecmp($x['username'],$name)===0||strcasecmp($x['email']??'', $name)===0)&&password_verify($pw,$x['hash'])){if(!empty($x['demo_stage_member']))return ['error'=>'Compte fictif de démonstration.','_code'=>403];if(!$x['active'])return ['error'=>!empty($x['pending_approval'])?(empty($x['email_verified'])?'Validez votre adresse e-mail puis attendez la validation du club.':'Votre compte attend la validation du club.'):'Compte désactivé','_code'=>403];unset($db['limits'][$ip]);session_regenerate_id(true);$_SESSION['uid']=$x['id'];$_SESSION['auth_version']=$x['auth_version']??0;rememberRevoke($db);if(val('remember',1,false)==='1')rememberIssue($db,$x);return ['ok'=>true];}$l['n']++;$db['limits'][$ip]=$l;return ['error'=>'Identifiants incorrects','_code'=>401];}
+if($a==='login'){$ip=hash('sha256',$_SERVER['REMOTE_ADDR']??'');$now=time();foreach($db['limits'] as $k=>$v)if($v['time']<$now-900)unset($db['limits'][$k]);$l=$db['limits'][$ip]??['time'=>$now,'n'=>0];if($l['n']>=10)bad('Trop de tentatives. Réessayez dans 15 minutes.',429);$name=val('username');$pw=val('password',72);foreach($db['users'] as $x)if((strcasecmp($x['username'],$name)===0||strcasecmp($x['email']??'', $name)===0)&&password_verify($pw,$x['hash'])){if(!empty($x['demo_stage_member']))return ['error'=>'Compte fictif de démonstration.','_code'=>403];if(!$x['active'])return ['error'=>!empty($x['pending_approval'])?(empty($x['email_verified'])?'Validez votre adresse e-mail puis attendez la validation du club.':'Votre compte attend la validation du club.'):'Compte désactivé','_code'=>403];unset($db['limits'][$ip]);ppqRotateMemberSession();$_SESSION['uid']=$x['id'];$_SESSION['auth_version']=$x['auth_version']??0;rememberRevoke($db);if(val('remember',1,false)==='1')rememberIssue($db,$x);return ['ok'=>true];}$l['n']++;$db['limits'][$ip]=$l;return ['error'=>'Identifiants incorrects','_code'=>401];}
 if(in_array($a,['vi_availability_get','vi_availability_save'],true))return viPublicAvailability($db,$a);
 if($a==='bw_direct_sync')return bwDirectSync($db);
 if($a==='bw_direct_verify_admin'){if(!$admin)bad('Droits insuffisants',403);$r=bwDirectSync($db);$r['issues']=count($db['bw_direct_issues']??[]);return $r;}
