@@ -82,8 +82,8 @@ function spChoices($r){
  return [$first,...(!empty($r['second'])?[array_replace($r['second'],['wish'=>2])]:[])];
 }
 function spBase($db,$s){
- [$rooms,$member]=spOccupancy($db,$s['start'],(new DateTimeImmutable($s['end']))->modify('+1 day')->format('Y-m-d'));$days=[];$present=[];
- foreach(stageReport($db,$s,[]) as $day){$d=$day['date'];$c=$day['confirmed'];$days[$d]=['cap'=>$c['capacity'],'student'=>$c['students'],'launch'=>$c['launch'],'total'=>$c['total']];foreach($day['confirmed_people']??[] as $p)$present[$p['id']][$d]=true;}
+ [$rooms,$member]=spOccupancy($db,$s['start'],(new DateTimeImmutable($s['end']))->modify('+1 day')->format('Y-m-d'));$days=[];$present=[];$people=array_column($db['users'],null,'id');
+ foreach(stageReport($db,$s,[]) as $day){$d=$day['date'];$c=$day['confirmed'];$days[$d]=['cap'=>$c['capacity'],'student'=>$c['students'],'launch'=>$c['launch'],'total'=>$c['total'],'minors'=>0];foreach($day['confirmed_people']??[] as $p){$present[$p['id']][$d]=true;$age=spAge($people[$p['id']]??[],$d);if($age!==null&&$age<18)$days[$d]['minors']++;}}
  return ['rooms'=>$rooms,'nights'=>$member,'days'=>$days,'present'=>$present,'score'=>[0,0,0,0,0,0,0],'rows'=>[]];
 }
 function spPlace($db,$s,$state,$r,$m,$choice,$room){
@@ -99,6 +99,7 @@ function spPlace($db,$s,$state,$r,$m,$choice,$room){
   if($student)$day['student']++;
   if($launch){if($day['launch']<3)$launchGain++;$day['launch']++;}
   if(!empty($s['max_participants'])&&$day['total']+1>$s['max_participants'])return null;
+  if((spAge($m,$d)??99)<18){if(!empty($s['max_minors'])&&$day['minors']+1>$s['max_minors'])return null;$day['minors']++;}
   $day['total']++;$state['present'][$mid][$d]=true;unset($day);
  }
  $packing=0;if(!empty($v['lodging'])){
@@ -137,7 +138,7 @@ function spPlan($db,$s){
  }
  $best=$states[0];foreach($rows as $r)if(!$best['rows'][$r['id']]['wish']){$m=$people[$r['member_id']]??[];$best['rows'][$r['id']]['reason']=!spEligible($m)?'Membre inactif':(spAge($m,$r['start'])===null?'Date de naissance manquante':(!empty($r['lodging'])&&spClass($db,$m,$r)==='unknown'?'Groupe de chambre ou changement d’âge à vérifier':'Capacité, autre inscription ou chambre non compatible'));}return ['rows'=>array_values($best['rows']),'score'=>$best['score'],'snapshot'=>spSnapshot($db,$s)];
 }
-function spApply(&$db,$s,$rows){
+function spApply(&$db,$s,$rows,$markWaiting=true){
  $pending=spSort($db,spPending($db,$s));$people=array_column($db['users'],null,'id');$input=[];
  foreach($rows as $x){if(!is_array($x)||!is_int($x['id']??null)||isset($input[$x['id']])||!is_int($x['wish']??null)||!in_array($x['wish'],[0,1,2],true)||(!is_null($x['room']??null)&&!is_int($x['room'])))bad('Proposition invalide.');$input[$x['id']]=$x;}
  if(count($input)!==count($pending))bad('Les demandes ont changé. Recalculez la proposition.',409);
@@ -147,12 +148,12 @@ function spApply(&$db,$s,$rows){
   $m=$people[$r['member_id']]??null;if(!spEligible($m))bad('Membre inactif.');
   $c=spChoices($r)[$x['wish']-1]??null;if(!$c)bad('Choix absent.');
   spChoice($s,$m,$c['start'],$c['end'],$r['lodging']);
-  $state=spPlace($db,$s,$state,$r,$m,$c,$x['room']??null);if($state===null)bad('Proposition incompatible : demande '.$r['id'].' (chambre, chevauchement ou capacité).',409);
+  $state=spPlace($db,$s,$state,$r,$m,$c,$x['room']??null);if($state===null)bad('Proposition incompatible pour '.ccName($m).' (chambre, chevauchement ou capacité).',409);
   $planned[$r['id']]=[$c,$x['room']??null];
  }
  foreach($pending as $r){
   $i=idx($db['stage_requests'],$r['id']);$v=&$db['stage_requests'][$i];
-  if(!isset($planned[$r['id']])){$v['waitlisted']=true;unset($v);continue;}
+  if(!isset($planned[$r['id']])){if($markWaiting)$v['waitlisted']=true;unset($v);continue;}
   [$c,$room]=$planned[$r['id']];$v['original_wishes']=spChoices($r);$v['chosen_wish']=$c['wish'];$v['start']=$c['start'];$v['end']=$c['end'];$v['second']=null;unset($v['waitlisted']);$v['status']='approved';
   if($v['lodging']){$id=nextid($db,'roomStays');$db['roomStays'][]=['id'=>$id,'room'=>$room,'member_id'=>$v['member_id'],'start'=>$v['start'],'end'=>stageNightEnd($v),'note'=>'Stage · '.$v['note']];$v['stay_id']=$id;}
   unset($v);
