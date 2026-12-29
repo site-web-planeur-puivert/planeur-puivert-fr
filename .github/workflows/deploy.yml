@@ -60,6 +60,21 @@ jobs:
             chmod 600 ~/.ssh/deploy_key
           fi
 
+      # Diagnostic : compare la clé présentée par le serveur à celle du secret.
+      # N'affiche que des empreintes (publiques) et ne bloque jamais l'envoi.
+      - name: Afficher l'empreinte du serveur
+        continue-on-error: true
+        env:
+          HOST: ${{ secrets.SFTP_HOST }}
+          PORT: ${{ secrets.SFTP_PORT }}
+        run: |
+          echo "Empreintes vues par GitHub :"
+          ssh-keyscan -T 10 -p "${PORT:-22}" "$HOST" 2>/dev/null > /tmp/vues || true
+          ssh-keygen -lf /tmp/vues | awk '{print $1, $2, $NF}' || true
+          echo "Empreintes enregistrées (known_hosts) :"
+          ssh-keygen -lf ~/.ssh/known_hosts | awk '{print $1, $2, $NF}' || true
+          if ssh-keygen -F "$HOST" >/dev/null; then echo "Nom d'hôte présent dans known_hosts : oui"; else echo "Nom d'hôte présent dans known_hosts : non"; fi
+
       - name: Envoyer www/ vers ${{ inputs.remote_dir }}/
         env:
           HOST: ${{ secrets.SFTP_HOST }}
