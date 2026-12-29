@@ -246,6 +246,23 @@ function seedChristmas(&$db){
 }
 function duesView($m){return ['dues_club'=>$m['dues_club']??'unknown','dues_fed'=>$m['dues_fed']??'unknown'];}
 function minorAtStage($u,$s){$b=$u['birth_date']??'';return dateok($b)&&date('Y-m-d',strtotime($b.' +18 years'))>$s['start'];}
+// ACM: store only administrative document checks, not medical information.
+function stageAcmAge($m,$s){
+ $b=$m['birth_date']??'';if(!is_string($b)||!dateok($b)||$b>$s['start'])return 'unknown';
+ return minorAtStage($m,$s)?'minor':'adult';
+}
+function stageAcmParticipant($db,$s,$mid){
+ foreach($db['stage_requests']??[] as $r){if((int)$r['member_id']!==$mid||stageStatus($db,$r)==='rejected')continue;
+ if((int)$r['stage_id']===(int)$s['id'])return true;
+ $other=findrow($db['stages']??[],(int)$r['stage_id']);
+ if(!empty($other['club_day'])&&stageStatus($db,$r)==='approved'&&$r['start']<=$s['end']&&$r['end']>=$s['start'])return true;
+ }return false;
+}
+function stageAcmDossier($db,$s,$m){
+ $mid=(int)$m['id'];$age=stageAcmAge($m,$s);$v=$db['stage_acm_checks'][$s['id']][$mid]??[];
+ return ['member_id'=>$mid,'age'=>$age,'parental'=>!empty($v['parental']),'vaccinations'=>!empty($v['vaccinations']),'sanitary'=>!empty($v['sanitary']),'returned'=>!empty($v['returned']),'checked_at'=>$v['checked_at']??null];
+}
+function stageAcmComplete($d){return !empty($d['parental'])&&!empty($d['vaccinations'])&&!empty($d['sanitary']);}
 function stageRevision($r){return hash('sha256',json_encode($r));}
 function cateringDays($db){
  $today=date('Y-m-d');$last=date('Y-m-d',strtotime('+13 days'));$groups=[];$members=[];$stages=[];
@@ -288,8 +305,29 @@ function cateringAction(&$db,$a,$u){
 }
 function stageActions(&$db,$a,$u,$admin){$db['stages']??=[];$db['stage_requests']??=[];$today=date('Y-m-d');
 if($a==='stage_meals'||$a==='stage_demo_create'||$a==='stage_demo_delete'){if(!$admin)bad('Droits insuffisants',403);if($a==='stage_meals'){ $sid=val('stage_id',20,false);return ['days'=>stageMeals($db,$sid===''?null:(int)$sid),'server_now'=>time()];}if($a==='stage_demo_create')return seedChristmas($db);$i=requireidx($db['stages']);$sid=$db['stages'][$i]['id'];if(empty($db['stages'][$i]['demo_christmas']))bad('Ce stage n’est pas une démonstration.');$ids=[];foreach($db['stage_requests'] as $r)if($r['stage_id']===$sid){$m=findrow($db['users'],$r['member_id']);if(!empty($m['demo_stage_member']))$ids[$m['id']]=true;elseif($r['stay_id'])$db['roomStays']=array_values(array_filter($db['roomStays'],fn($x)=>$x['id']!==$r['stay_id']));}foreach($db['users'] as $m)if(!empty($m['demo_stage_member']))$ids[$m['id']]=true;foreach(array_keys($ids) as $id)removeClubMember($db,$id);$db['stage_requests']=array_values(array_filter($db['stage_requests'],fn($r)=>$r['stage_id']!==$sid));array_splice($db['stages'],$i,1);return ['ok'=>true];}
-if($a==='stage_list'){ $out=[];foreach($db['stages'] as $s){if(!empty($s['club_day']))continue;$rr=array_values(array_filter($db['stage_requests'],fn($r)=>$r['stage_id']===$s['id']));$mine=array_values(array_filter($rr,fn($r)=>$r['member_id']===$u['id']));if(!$admin&&(!empty($s['demo_christmas'])||((!$s['open']||$s['end']<$today)&&!$mine)))continue;$s['minor']=minorAtStage($u,$s);$s['dues']=duesView($u);$s['medical']=$s['minor']?($db['stage_medical'][$s['id']][$u['id']]??null):null;
-if($admin){$s['requests']=array_map(function($r)use($db){$r['revision']=stageRevision($r);$r['medical']=$db['stage_medical'][$r['stage_id']][$r['member_id']]??null;$r['status']=stageStatus($db,$r);$r['stay']=stageStay($db,$r);return $r;},$rr);$s['daily']=stageReport($db,$s,$rr);$s['daily_presences']=[];if(empty($s['demo_christmas'])){foreach($s['daily'] as $day){foreach(ccRows($db,$day['date']) as $mid=>$group){$m=findrow($db['users'],(int)$mid);if(!$m||!ccActive($m))continue;$free=array_filter($group,fn($r)=>!empty(findrow($db['stages'],$r['stage_id'])['club_day']));if(!$free)continue;$person=ccDayPerson($db,$day['date'],$m,$group);$s['daily_presences'][]=['member_id'=>(int)$mid,'date'=>$day['date'],'roles'=>$person['roles'],'lunch'=>$person['lunch'],'dinner'=>$person['dinner'],'night'=>$person['night']];}}}$s['room_stays']=array_values(array_map(fn($x)=>array_intersect_key($x,array_flip(['id','room','member_id','start','end'])),array_filter($db['roomStays'],fn($x)=>$x['start']<=$s['end']&&$x['end']>$s['start'])));}else{$s['requests']=[];}$s['mine']=array_map(function($r)use($db){$r['revision']=stageRevision($r);$r['status']=stageStatus($db,$r);$r['stay']=stageStay($db,$r);return $r;},$mine);$out[]=$s;}usort($out,fn($a,$b)=>strcmp($a['start'],$b['start']));return ['stages'=>$out,'members'=>$admin?array_map(fn($m)=>clean($m)+duesView($m),$db['users']):[],'room_capacities'=>roomCaps($db)];}
+if($a==='stage_acm_save'){
+ if(!$admin||empty($u['is_admin']))bad('Contrôle sanitaire réservé aux administrateurs désignés du club.',403);
+ $sid=num('stage_id');$mid=num('member_id');$s=findrow($db['stages'],$sid);$m=findrow($db['users'],$mid);
+ if(!$s||!$m||!empty($s['club_day'])||!empty($s['demo_christmas'])||!stageAcmParticipant($db,$s,$mid)||stageAcmAge($m,$s)!=='minor')bad('Dossier mineur introuvable.',404);
+ if($s['end']<date('Y-m-d',strtotime('-30 days')))bad('Période de suivi terminée.');
+ $flags=[];foreach(['parental','vaccinations','sanitary','returned'] as $k){$v=val($k,1);if(!in_array($v,['0','1'],true))bad('Contrôle invalide.');$flags[$k]=$v==='1';}
+ if($flags['returned']&&!stageAcmComplete($flags))bad('Vérifiez les pièces du dossier avant de signaler leur restitution.');
+ $db['stage_acm_checks'][$sid][$mid]=$flags+['checked_at'=>date(DATE_ATOM),'checked_by'=>(int)$u['id']];return ['ok'=>true];
+}
+if($a==='stage_acm_legacy'){
+ if(!$admin||empty($u['is_admin']))bad('Droits insuffisants.',403);
+ $sid=num('stage_id');$mid=num('member_id');$s=findrow($db['stages'],$sid);
+ if(!$s||!stageAcmParticipant($db,$s,$mid)||$s['end']<$today)bad('Dossier indisponible.',404);
+ return ['previous'=>$db['stage_medical'][$sid][$mid]??null];
+}
+if($a==='stage_list'){ $out=[];foreach($db['stages'] as $s){if(!empty($s['club_day']))continue;$rr=array_values(array_filter($db['stage_requests'],fn($r)=>$r['stage_id']===$s['id']));$mine=array_values(array_filter($rr,fn($r)=>$r['member_id']===$u['id']));if(!$admin&&(!empty($s['demo_christmas'])||((!$s['open']||$s['end']<$today)&&!$mine)))continue;$s['age_status']=stageAcmAge($u,$s);$s['minor']=$s['age_status']==='minor';$s['dues']=duesView($u);$s['acm_self']=stageAcmDossier($db,$s,$u);
+if($admin){$s['requests']=array_map(function($r)use($db){$r['revision']=stageRevision($r);$r['status']=stageStatus($db,$r);$r['stay']=stageStay($db,$r);return $r;},$rr);$s['daily']=stageReport($db,$s,$rr);$s['daily_presences']=[];if(empty($s['demo_christmas'])){foreach($s['daily'] as $day){foreach(ccRows($db,$day['date']) as $mid=>$group){$m=findrow($db['users'],(int)$mid);if(!$m||!ccActive($m))continue;$free=array_filter($group,fn($r)=>!empty(findrow($db['stages'],$r['stage_id'])['club_day']));if(!$free)continue;$person=ccDayPerson($db,$day['date'],$m,$group);$s['daily_presences'][]=['member_id'=>(int)$mid,'date'=>$day['date'],'roles'=>$person['roles'],'lunch'=>$person['lunch'],'dinner'=>$person['dinner'],'night'=>$person['night']];}}}$s['acm_editable']=!empty($u['is_admin'])&&empty($s['demo_christmas'])&&$s['end']>=date('Y-m-d',strtotime('-30 days'));$s['acm_dossiers']=[];
+ $mids=array_unique(array_merge(array_column(array_filter($rr,fn($r)=>stageStatus($db,$r)!=='rejected'),'member_id'),array_column($s['daily_presences'],'member_id')));
+ foreach($mids as $mid){$m=findrow($db['users'],(int)$mid);if(!$m)continue;$d=stageAcmDossier($db,$s,$m);if($d['age']==='adult')continue;
+ if(!empty($u['is_admin']))$d['legacy']=isset($db['stage_medical'][$s['id']][$mid]);
+ $s['acm_dossiers'][]=$d;
+ }
+ $s['room_stays']=array_values(array_map(fn($x)=>array_intersect_key($x,array_flip(['id','room','member_id','start','end'])),array_filter($db['roomStays'],fn($x)=>$x['start']<=$s['end']&&$x['end']>$s['start'])));}else{$s['requests']=[];}$s['mine']=array_map(function($r)use($db){$r['revision']=stageRevision($r);$r['status']=stageStatus($db,$r);$r['stay']=stageStay($db,$r);return $r;},$mine);$out[]=$s;}usort($out,fn($a,$b)=>strcmp($a['start'],$b['start']));return ['stages'=>$out,'members'=>$admin?array_map(fn($m)=>clean($m)+duesView($m),$db['users']):[],'room_capacities'=>roomCaps($db)];}
 if($a==='stage_create'){if(!$admin)bad('Droits insuffisants',403);$start=val('start',10);$end=val('end',10);stageDates($start,$end);if($end<$today)bad('Le stage doit être à venir ou en cours.');if(count($db['stages'])>=200)bad('Limite de stages atteinte.');$db['stages'][]=['id'=>nextid($db,'stages'),'title'=>val('title',240),'start'=>$start,'end'=>$end,'description'=>val('description',2000,false),'open'=>true];return ['ok'=>true];}
 if($a==='stage_day_options'||$a==='stage_days_bulk'){
  $mid=$admin&&isset($_POST['member_id'])?num('member_id'):$u['id'];$m=findrow($db['users'],$mid);if(!$m||empty($m['active'])||!empty($m['pending_approval'])||!empty($m['demo_stage_member']))bad('Membre non autorisé.',403);
@@ -430,16 +468,14 @@ if($a==='stage_request'){
  $sid=num('stage_id');$s=findrow($db['stages'],$sid);if(!$s||!$s['open']||$s['end']<$today||!empty($s['demo_christmas']))bad('Les inscriptions sont fermées.');
  $raw=val('slots',30000,false);$slots=$raw!==''?json_decode($raw,true):[['start'=>val('start',10),'end'=>val('end',10),'lodging'=>val('lodging',1,false)==='1','note'=>val('note',800,false)]];
  if(!is_array($slots)||!array_is_list($slots)||count($slots)>20)bad('20 créneaux maximum.');
- if($slots&&minorAtStage($u,$s)){
-  $answer=val('treatment',3);if(!in_array($answer,['yes','no'],true))bad('Précisez si le mineur suit un traitement.');
-  $db['stage_medical'][$sid][$u['id']]=['answer'=>$answer,'detail'=>$answer==='yes'?val('treatment_detail',1600):''];
- }
+ // Le contrôle sanitaire s'effectue à part par le représentant légal et l'équipe désignée.
+ // Aucune nouvelle donnée clinique n'est enregistrée par la demande de stage.
  $old=array_values(array_filter($db['stage_requests'],fn($r)=>$r['stage_id']===$sid&&$r['member_id']===$u['id']&&stageStatus($db,$r)==='pending'));
  $fixed=array_values(array_filter($db['stage_requests'],fn($r)=>$r['stage_id']===$sid&&$r['member_id']===$u['id']&&stageStatus($db,$r)==='approved'));
  $new=[];$seen=[];foreach($slots as $v){if(!is_array($v)||!is_string($v['start']??null)||!is_string($v['end']??null)||!is_bool($v['lodging']??null)||(isset($v['meals'])&&!is_bool($v['meals']))||!is_string($v['note']??null)||strlen($v['note'])>800)bad('Créneau invalide.');
  $id=$v['id']??null;$prior=is_int($id)?findrow($old,$id):null;if($id!==null&&(!$prior||isset($seen[$id])))bad('Cette demande a déjà été traitée ou modifiée. Rechargez la page.');if($id!==null)$seen[$id]=true;
  stageSlot($s,$v['start'],$v['end'],$v['lodging']&&empty($prior['night_end_inclusive']),$prior&&$prior['start']===$v['start']&&$prior['end']===$v['end']?$s['start']:$today);
- $choice=$v['meal_choice']??(($v['meals']??false)?'lunch':'none');if(!in_array($choice,['none','lunch','dinner','both'],true))bad('Choix de repas invalide.');$entry=['stage_meal_choice'=>$v['lodging']?'both':$choice,'stage_id'=>$sid,'member_id'=>$u['id'],'start'=>$v['start'],'end'=>$v['end'],'lodging'=>$v['lodging'],'meals'=>$v['lodging']||$choice!=='none','note'=>trim($v['note']),'status'=>($prior||$v['lodging']||$fixed)?'pending':'approved','stay_id'=>null];if(array_key_exists('stage_roles',$v)){if(!is_array($v['stage_roles'])||!array_is_list($v['stage_roles'])||count($v['stage_roles'])>8)bad('Rôles invalides.');$allowed=array_intersect($u['roles']??[],ccAllowed($u));foreach($v['stage_roles'] as $role)if(!is_string($role)||!in_array($role,$allowed,true))bad('Rôle non autorisé.',403);$entry['stage_roles']=array_values(array_unique($v['stage_roles']));}elseif(isset($prior['stage_roles']))$entry['stage_roles']=$prior['stage_roles'];foreach($db['stage_requests'] as $other){if($other['member_id']!==$u['id']||stageStatus($db,$other)==='rejected'||!stageOverlap($entry,$other))continue;$otherStage=findrow($db['stages'],$other['stage_id']);if(!empty($otherStage['club_day']))continue;if($other['stage_id']!==$sid)bad('Vous êtes déjà inscrit à un autre stage sur cette période.');}foreach([...$fixed,...$new] as $r)if(stageOverlap($entry,$r))bad('Deux créneaux se chevauchent : '.$r['start'].' – '.$r['end']);if($prior&&$prior['start']===$v['start']&&$prior['end']===$v['end']){$entry['night_end_inclusive']=$v['lodging']&&!empty($prior['night_end_inclusive']);$entry['meal_overrides']=$prior['meal_overrides']??[];$entry['presence_priority']=$prior['presence_priority']??$prior['id'];}$new[]=$entry+['id'=>$prior?$prior['id']:nextid($db,'stage_requests')];}
+ $flex=$v['flexible']??false;$preferred=$v['preferred_days']??null;if(!is_bool($flex)||($preferred!==null&&(!is_int($preferred)||$preferred<1||$preferred>count(stageDays($v['start'],$v['end'])))))bad('Durée souhaitée invalide.');if(!$flex)$preferred=null;$choice=$v['meal_choice']??(($v['meals']??false)?'lunch':'none');if(!in_array($choice,['none','lunch','dinner','both'],true))bad('Choix de repas invalide.');$entry=['flexible'=>$flex,'preferred_days'=>$preferred,'stage_meal_choice'=>$v['lodging']?'both':$choice,'stage_id'=>$sid,'member_id'=>$u['id'],'start'=>$v['start'],'end'=>$v['end'],'lodging'=>$v['lodging'],'meals'=>$v['lodging']||$choice!=='none','note'=>trim($v['note']),'status'=>'pending','stay_id'=>null];if(array_key_exists('stage_roles',$v)){if(!is_array($v['stage_roles'])||!array_is_list($v['stage_roles'])||count($v['stage_roles'])>8)bad('Rôles invalides.');$allowed=array_intersect($u['roles']??[],ccAllowed($u));foreach($v['stage_roles'] as $role)if(!is_string($role)||!in_array($role,$allowed,true))bad('Rôle non autorisé.',403);$entry['stage_roles']=array_values(array_unique($v['stage_roles']));}elseif(isset($prior['stage_roles']))$entry['stage_roles']=$prior['stage_roles'];foreach($db['stage_requests'] as $other){if($other['member_id']!==$u['id']||stageStatus($db,$other)==='rejected'||!stageOverlap($entry,$other))continue;$otherStage=findrow($db['stages'],$other['stage_id']);if(!empty($otherStage['club_day']))continue;if($other['stage_id']!==$sid)bad('Vous êtes déjà inscrit à un autre stage sur cette période.');}foreach([...$fixed,...$new] as $r)if(stageOverlap($entry,$r))bad('Deux créneaux se chevauchent : '.$r['start'].' – '.$r['end']);if($prior&&$prior['start']===$v['start']&&$prior['end']===$v['end']){$entry['night_end_inclusive']=$v['lodging']&&!empty($prior['night_end_inclusive']);$entry['meal_overrides']=$prior['meal_overrides']??[];$entry['presence_priority']=$prior['presence_priority']??$prior['id'];}$new[]=$entry+['id'=>$prior?$prior['id']:nextid($db,'stage_requests')];}
  // A concurrent administrative change must never be overwritten by a stale form.
  if($raw!=='' ){ $expected=json_decode(val('pending_ids',2000),true);$current=array_column($old,'id');if(!is_array($expected))bad('Rechargez la page.');sort($expected);sort($current);if($expected!==$current)bad('Les demandes ont changé. Rechargez la page.'); }
  $oldIds=array_column($old,'id');$db['stage_requests']=array_values(array_filter($db['stage_requests'],fn($r)=>!in_array($r['id'],$oldIds,true)));if(count($db['stage_requests'])+count($new)>5000)bad('Limite de demandes atteinte.');array_push($db['stage_requests'],...$new);return ['ok'=>true];}
@@ -1133,6 +1169,12 @@ if(!empty($db['stage_medical'])){
  if(!$st||$st['end']<date('Y-m-d')){unset($db['stage_medical'][$sid]);continue;}
  foreach($rows as $mid=>$unused)if(empty($current[$sid][$mid]))unset($db['stage_medical'][$sid][$mid]);
  }unset($current);
+}
+// Conserver brièvement les seuls contrôles administratifs pour la restitution.
+foreach($db['stage_acm_checks']??[] as $sid=>$rows){
+ $st=findrow($db['stages']??[],(int)$sid);
+ if(!$st||$st['end']<date('Y-m-d',strtotime('-30 days'))){unset($db['stage_acm_checks'][$sid]);continue;}
+ foreach($rows as $mid=>$unused)if(!findrow($db['users']??[],(int)$mid)||!stageAcmParticipant($db,$st,(int)$mid))unset($db['stage_acm_checks'][$sid][$mid]);
 }
 auditPrune($db);$auditBefore=auditActor($db);$auditObject=auditTarget($db,$a);$stageBefore=in_array($a,['stage_create','stage_toggle','stage_request','stage_assign','stage_admin_add','stage_extension','stage_resize'],true)?$db:null;$r=handle($db,$a);$stageJobs=$stageBefore!==null?stageMailJobs($stageBefore,$db,in_array($a,['stage_admin_add','stage_extension','stage_resize'],true)?'stage_assign':$a):[];unset($stageBefore);
 if($stageJobs){$prefKey=match($a){'stage_create','stage_toggle'=>'stage_open','stage_request'=>'stage_request',default=>'stage_assignment'};$stageJobs=array_values(array_filter($stageJobs,function($job)use($db,$prefKey){$id=$job['member']['id']??null;if($id===null)return true;$member=findrow($db['users'],(int)$id);return !$member||ppqMailPreferenceEnabled($member,$prefKey);}));}
