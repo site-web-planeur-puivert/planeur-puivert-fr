@@ -1143,16 +1143,6 @@ function openFleetManager(root,initial){
           }).classList.add("primary");
       }
     }
-    /* Suppression */
-    if (!u.is_superadmin && u.id !== user.id) {
-      const z = card("Supprimer le membre", "Ses séjours, demandes de stage et repas seront retirés ; ses vols VI à venir seront à réattribuer. Ses vols restent dans la planche et lui reviendront s’il se réinscrit sous le même nom.", "wide ppq-danger");
-      const del = button(z, "Supprimer " + memberLabel(u), async () => {
-        if (!confirm("Supprimer définitivement " + memberLabel(u) + " ? Cette action est irréversible.")) return;
-        await api("user_delete", { id: u.id });
-        await reloadMember(true);
-      });
-      del.classList.add("ppq-danger-btn");
-    }
     /* Barre d'enregistrement */
     const bar = node("div", null, body);
     bar.className = "ppq-savebar";
@@ -1245,6 +1235,14 @@ function openFleetManager(root,initial){
     const badges = node("div", null, identity);
     badges.className = "ppq-profile-badges";
     pill(badges, u.active ? "Actif" : u.pending_approval ? "En attente" : u.history_profile?"Sans compte":"Inactif");
+    if (!u.is_superadmin && u.id !== user.id) {
+      const del = button(hero, "Supprimer le compte", async () => {
+        if (!confirm("Supprimer définitivement " + memberLabel(u) + " ?\n\nSes séjours, demandes de stage et repas seront retirés ; ses vols VI à venir seront à réattribuer. Ses vols restent dans la planche et lui reviendront s’il se réinscrit sous le même nom.")) return;
+        await api("user_delete", { id: u.id });
+        await reloadMember(true);
+      });
+      del.classList.add("ppq-danger", "ppq-profile-edit");
+    }
     const links = node("div", null, hero);
     links.className = "ppq-profile-contact ppq-contact-links";
     for (const [k, v, href] of [["Tél", u.tel, "tel:" + String(u.tel || "").replace(/[^\d+]/g, "")], ["E-mail", u.email, "mailto:" + u.email]]) {
@@ -1925,7 +1923,7 @@ function mountSmtpDiagnostic(){
  const root=$('#smtpDiagnosticRoot');root.replaceChildren();const uid=user.id;
  node('h2','Diagnostic e-mails',root);
  node('p','Test réel de l’envoi SMTP OVH utilisé par les VI, stages et autres e-mails du club. Aucun mot de passe affiché.',root).className='hint';
- node('p','contact@planeur-puivert.fr · smtp.mail.ovh.net · port 465 · SSL/TLS',root);
+ node('p','info@planeur-puivert.fr · smtp.mail.ovh.net · port 465 · SSL/TLS',root);
  const form=node('form',null,root);form.style.maxWidth='620px';const label=node('label','Adresse destinataire du test',form);const email=node('input',null,label);email.type='email';email.required=true;email.maxLength=190;email.value=user.email||'';email.placeholder='Votre adresse e-mail';
  const send=node('button','Tester l’envoi d’un e-mail',form);send.type='submit';send.className='btn';
  const out=node('div',null,root);out.setAttribute('role','status');out.setAttribute('aria-live','polite');

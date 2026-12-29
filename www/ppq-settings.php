@@ -14,7 +14,7 @@ if (!defined('PPQ_SETTINGS_LOADED')) {
         if (!$p || ($p['scheme']??'')!=='https' || empty($p['host']) || isset($p['user']) || isset($p['pass']) || isset($p['query']) || isset($p['fragment']) || !in_array($p['path']??'', ['', '/'], true) || preg_match('/[\r\n]/',$v)) throw new RuntimeException('PPQ_SITE_URL invalide.');
         return $v;
     }
-    function ppqMailAddress(): string { return 'contact@planeur-puivert.fr'; }
+    function ppqMailAddress(): string { return 'info@planeur-puivert.fr'; }
     function ppqMail(string $to, string $subject, string $body, array $headers, ?array &$diagnostic=null): bool {
         $diagnostic=['ok'=>false,'host'=>'smtp.mail.ovh.net','port'=>465,'steps'=>[]];
         $step=static function($label,$status,$detail)use(&$diagnostic){$diagnostic['steps'][]=['label'=>$label,'status'=>$status,'detail'=>$detail];};
