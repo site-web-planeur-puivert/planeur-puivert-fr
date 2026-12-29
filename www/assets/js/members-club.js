@@ -1923,7 +1923,7 @@ function mountSmtpDiagnostic(){
  const root=$('#smtpDiagnosticRoot');root.replaceChildren();const uid=user.id;
  node('h2','Diagnostic e-mails',root);
  node('p','Test réel de l’envoi SMTP OVH utilisé par les VI, stages et autres e-mails du club. Aucun mot de passe affiché.',root).className='hint';
- node('p','contact@planeur-puivert.fr · smtp.mail.ovh.net · port 465 · SSL/TLS',root);
+ node('p','info@planeur-puivert.fr · smtp.mail.ovh.net · port 465 · SSL/TLS',root);
  const form=node('form',null,root);form.style.maxWidth='620px';const label=node('label','Adresse destinataire du test',form);const email=node('input',null,label);email.type='email';email.required=true;email.maxLength=190;email.value=user.email||'';email.placeholder='Votre adresse e-mail';
  const send=node('button','Tester l’envoi d’un e-mail',form);send.type='submit';send.className='btn';
  const out=node('div',null,root);out.setAttribute('role','status');out.setAttribute('aria-live','polite');
