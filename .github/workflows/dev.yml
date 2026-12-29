@@ -18,6 +18,7 @@ jobs:
       - uses: actions/checkout@v5
       - run: php -l www/api.php && php -l www/board-history.php && php -l www/history-members.php && node --check www/assets/js/members-club.js
       - run: php tests/stage-lodging.php
+      - run: php -l www/stage-optimizer.php && php tests/stage-optimizer.php
       - run: php tests/board-history.php
       - run: php tests/history-members.php
       - run: php tests/plane-flights.php
