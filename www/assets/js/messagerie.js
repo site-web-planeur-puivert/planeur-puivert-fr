@@ -274,7 +274,7 @@
     btn(head,'‹',()=>toList(),'msg-back').setAttribute('aria-label','Retour aux messages');
     el('strong',head,'msg-head-title','Nouveau message');
     const form=el('div',main,'msg-compose');
-    const nameRow=el('label',null,'msg-field');el('span',nameRow,'msg-label','Nom :');
+    const nameRow=el('label',null,'msg-field');el('span',nameRow,'msg-label','Objet :');
     const si=el('input',nameRow,'msg-name-input');si.maxLength=150;si.placeholder='Nom du groupe ou objet (facultatif)';si.value=draft.subject;si.oninput=()=>{draft.subject=si.value};
     recipientsField(form,draft.to,null,[],label=>{if(!draft.subject){draft.subject=label;si.value=label;}});
     form.append(nameRow);
