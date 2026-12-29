@@ -8,6 +8,7 @@ eval(part($source,'class ApiError','function initial('));
 eval(part($source,'function stageDays(', "require_once __DIR__.'/billing.php'"));
 eval(part($source,'function ppqMailPreferenceEnabled','function notifyAdminsNewAccount'));
 foreach(['clic-clac','stage-optimizer','stage-assist','stage-mail'] as $f)require __DIR__.'/../www/'.$f.'.php';
+eval(part($source,'function moduleRight(','function saveModuleRights'));
 function packDayList($db,$d){return [];}
 function ppqSiteUrl(){return 'https://example.invalid';}
 function ok($x,$label){if(!$x)throw new RuntimeException('FAILED '.$label);echo "OK $label\n";}
@@ -42,6 +43,13 @@ $before=$db;act('stage_remind',[]);ok(array_column(stageMailJobs($before,$db,'st
 $before=$db;act('stage_call',[]);$jobs=stageMailJobs($before,$db,'stage_call');ok(count($jobs)===1&&$jobs[0]['member']['id']===5&&count($jobs[0]['dates'])===4,'volunteer call targets only missing skills');
 foreach($jobs as $j)ok(count(stageMailText($j,fn($d)=>$d)[1])>3,'mail text built');
 $d=act('stage_days',[],$db['users'][4],false)['days'];ok($d[0]['need']===true&&$d[0]['minors_full']===true&&!isset($d[0]['people']),'member sees anonymous availability and needs');
+// Room options must agree with what stage_assign really accepts.
+$db['users'][]=person(6,25,['pilote_brevete']);$db['stage_requests'][]=req(6,6,['pilote_brevete'],'garcons');$db['stage_requests'][]=['id'=>7,'stage_id'=>1,'member_id'=>4,'start'=>$start,'end'=>$end,'lodging'=>true,'status'=>'pending','stay_id'=>null,'note'=>'','meals'=>true];
+$db['stage_requests']=array_values(array_filter($db['stage_requests'],fn($r)=>$r['id']!==4));
+foreach([1,2,3,6,7] as $rid){$_POST=['request_id'=>(string)$rid];$rooms=(array)saRoomOptions($db,$admin,true)['rooms'];foreach($rooms as $room=>$why){$copy=$db;$_POST=['id'=>(string)$rid,'room'=>(string)$room];try{stageActions($copy,'stage_assign',$admin,true);$real=true;}catch(ApiError $e){$real=false;}if($real!==($why===''))throw new RuntimeException("FAILED room $room for request $rid: $why");}}
+ok(true,'room options match the real assignment rules');
+$_POST=['request_id'=>'1'];refused(fn()=>saRoomOptions($db,$db['users'][3],false),'room options refused to members');
+$db['dietary']=[1=>'Sans porc',2=>'Sans porc',3=>'Sans lait'];$d=stageMeals($db,1);ok((array)$d[1]['diets']['lunch']===['Sans porc'=>2]&&!isset($d[1]['lunch'][0]['member']['dietary']),'diets are anonymous and confirmed only');
 $db['stages'][0]['close_on']=date('Y-m-d',strtotime('-1 day'));saAutoClose($db);ok($db['stages'][0]['open']===false,'automatic closing');
 $db['stage_requests']=array_values(array_filter($db['stage_requests'],fn($r)=>$r['member_id']!==2));saPrune($db);ok(empty($db['stage_minor_info'][1]),'contact erased on withdrawal');
 $db['stage_minor_info'][1][3]=$contact;$db['stages'][0]['end']=date('Y-m-d',strtotime('-31 days'));saPrune($db);ok(!isset($db['stage_minor_info'][1]),'contact erased 30 days after the stage');

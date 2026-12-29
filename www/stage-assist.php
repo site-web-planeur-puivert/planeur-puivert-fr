@@ -140,3 +140,30 @@ function saAction(&$db,$a,$u,$admin){
  }
  bad('Action inconnue.',404);
 }
+
+// Où cette personne peut-elle dormir sur tout son séjour ? Lecture seule, mêmes règles que stage_assign et room_save.
+function saRoomOptions($db,$u,$admin){
+ $stages=$admin||moduleRight($u,'access_manage_stages');$plan=$admin||moduleRight($u,'access_rooms');$r=null;$old=null;
+ if(isset($_POST['request_id'])){
+  if(!$stages)bad('Droits insuffisants.',403);
+  $r=findrow($db['stage_requests']??[],num('request_id'));if(!$r||empty($r['lodging'])||$r['status']==='rejected')bad('Séjour introuvable.',404);$old=stageStay($db,$r);
+  $stay=['member_id'=>(int)$r['member_id'],'start'=>$r['start'],'end'=>stageNightEnd($r)];
+ }else{
+  if(!$plan)bad('Droits insuffisants.',403);
+  $old=findrow($db['roomStays'],num('stay_id'));if(!$old)bad('Séjour introuvable.',404);
+  foreach($db['stage_requests']??[] as $x)if((int)($x['stay_id']??0)===(int)$old['id'])$r=$x;
+  $stay=['member_id'=>(int)$old['member_id'],'start'=>$old['start'],'end'=>$old['end']];
+  if($r)$r=array_replace($r,$stay,['night_end_inclusive'=>false]);
+ }
+ $m=findrow($db['users'],$stay['member_id']);if(!$m)bad('Membre introuvable.',404);
+ $grouped=$r&&(!empty($r['choice_mode'])||!empty($r['room_group']));$reserved=[];
+ if(!$grouped)foreach($db['stage_requests']??[] as $x){if(empty($x['choice_mode'])&&empty($x['room_group']))continue;$y=stageStay($db,$x);if($y&&(!$old||$y['id']!==$old['id'])&&$y['start']<$stay['end']&&$stay['start']<$y['end'])$reserved[(int)$y['room']]=true;}
+ $twice=false;foreach($db['roomStays'] as $x)if((!$old||$x['id']!==$old['id'])&&(int)$x['member_id']===$stay['member_id']&&$x['start']<$stay['end']&&$stay['start']<$x['end'])$twice=true;
+ $out=[];foreach(range(2,11) as $room){
+  $full=null;foreach(stageDays($stay['start'],$stay['end'],false) as $d){$n=0;foreach($db['roomStays'] as $x)if((!$old||$x['id']!==$old['id'])&&(int)$x['room']===$room&&$x['start']<=$d&&$d<$x['end'])$n++;if($n>=roomCap($db,$room)){$full=$d;break;}}
+  $why=$twice?'cette personne a déjà un autre séjour sur ces dates.':($full?'complète la nuit du '.date('d/m',strtotime($full)).'.':(isset($reserved[$room])?'réservée à un groupe de stage.':''));
+  if($why===''&&$grouped)try{spRoomGuard($db,$r,$m,$room,$old);}catch(ApiError $e){$why=spClass($db,$m,$r)==='unknown'?'âge ou groupe de chambre à renseigner dans la fiche.':'âge ou groupe incompatible avec les occupants.';}
+  $out[$room]=$why;
+ }
+ return ['rooms'=>(object)$out];
+}
