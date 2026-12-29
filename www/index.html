@@ -1324,7 +1324,7 @@ Promise.race([fonts,new Promise(r=>setTimeout(r,600))]).then(()=>{ready=true;for
 </div>
 <p data-site-text="footer-15" style="margin-top:1.5rem">© <span data-site-text="footer-16" id="yr">2026</span> Les Planeurs de Puivert</p>
 </div>
-<nav class="privacy-links" aria-label="Informations juridiques"><a href="/mentions-legales">Mentions légales</a><a href="/confidentialite">Confidentialité</a><a href="/cookies">Cookies</a><button type="button" data-privacy-open>Gérer mes cookies</button><button type="button" id="ppqAccessibilityOpen" aria-haspopup="dialog">Accessibilité : non conforme</button><a id="bugReportLink" href="/report-bug" hidden>Reporter un bug</a></nav><div aria-label="Version du site" style="width:100%;text-align:center;font-size:var(--fs-12);opacity:.9;padding:8px 0 0;letter-spacing:.03em">Version 0.5.82 · Bêta</div></footer>
+<nav class="privacy-links" aria-label="Informations juridiques"><a href="/mentions-legales">Mentions légales</a><a href="/confidentialite">Confidentialité</a><a href="/cookies">Cookies</a><button type="button" data-privacy-open>Gérer mes cookies</button><button type="button" id="ppqAccessibilityOpen" aria-haspopup="dialog">Accessibilité : non conforme</button><a id="bugReportLink" href="/report-bug" hidden>Reporter un bug</a></nav><div aria-label="Version du site" style="width:100%;text-align:center;font-size:var(--fs-12);opacity:.9;padding:8px 0 0;letter-spacing:.03em">Version 0.5.83 · Bêta</div></footer>
 <div aria-label="Photo agrandie" hidden="" id="lb" role="dialog"><img alt=""><button class="btn small primary" id="lbClose" type="button">Fermer</button></img></div>
 <div hidden="" id="toast" role="status"></div>
 <script id="ppq-session-renewal-343">(()=>{
@@ -2073,6 +2073,8 @@ document.addEventListener('click',function(e){
 .ppq-public-animated .btn{transition:background-color .25s,color .25s,border-color .25s,box-shadow .3s,translate .3s}
 @media(hover:hover) and (pointer:fine){
 .ppq-public-animated .btn:hover{translate:0 -3px}
+#ppqPublicNav a.cta{transition:background-color .25s,translate .3s}
+#ppqPublicNav a.cta:hover{translate:0 -3px}
 .ppq-public-animated :is(.home-route,.machine-card,.tariff-card,.home-news-grid>*,.media-video-card){transition:translate .35s ease,box-shadow .35s ease}
 .ppq-public-animated :is(.home-route,.machine-card,.tariff-card,.home-news-grid>*,.media-video-card):hover{translate:0 -6px;box-shadow:0 15px 32px color-mix(in srgb,var(--md-on-surface-blue) 14.1%,transparent)}
 .ppq-public-animated :is(.home-photo,.home-gallery>*,#gallery>*) img{transition:scale .7s cubic-bezier(.16,1,.3,1)}
@@ -3698,6 +3700,7 @@ html body:not(#ppq0):not(#ppq1):not(#ppq2):not(#ppq3):not(#ppq4):not(#ppq5):not(
 html body:not(#ppq0):not(#ppq1):not(#ppq2):not(#ppq3):not(#ppq4):not(#ppq5):not(#ppq6) :is(.btn:not(.primary),.ppq-consent button):is([aria-selected=true],[aria-pressed=true],[aria-current=page]){background:var(--md-primary-container)!important;border-color:var(--md-outline-variant)!important;color:var(--md-primary)!important}
 html body:not(#ppq0):not(#ppq1):not(#ppq2):not(#ppq3):not(#ppq4):not(#ppq5):not(#ppq6) .btn.primary{border:1px solid var(--md-primary)!important;background:var(--md-primary)!important;color:var(--md-on-primary)!important;border-radius:10px!important;box-shadow:none!important;font-weight:600!important}
 html body:not(#ppq0):not(#ppq1):not(#ppq2):not(#ppq3):not(#ppq4):not(#ppq5):not(#ppq6) .btn.primary:hover:not(:disabled){background:var(--md-primary-dark)!important;border-color:var(--md-primary-dark)!important;filter:none!important}
+@media(hover:hover) and (pointer:fine){html body:not(#ppq0):not(#ppq1):not(#ppq2):not(#ppq3):not(#ppq4):not(#ppq5):not(#ppq6) header.site #ppqPublicNav a.cta:hover{background:var(--md-primary-dark)!important}}
 html body:not(#ppq0):not(#ppq1):not(#ppq2):not(#ppq3):not(#ppq4):not(#ppq5):not(#ppq6) :is(.btn,.ppq-consent button,.bp-nav button,.wg-nav button):disabled{opacity:.5!important;cursor:default!important}
 </style>
 <style id="ppq-buttons-danger-432">
