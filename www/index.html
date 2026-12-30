@@ -1329,7 +1329,7 @@ Promise.race([fonts,new Promise(r=>setTimeout(r,600))]).then(()=>{ready=true;for
 </div>
 <p data-site-text="footer-15" style="margin-top:1.5rem">© <span data-site-text="footer-16" id="yr">2026</span> Les Planeurs de Puivert</p>
 </div>
-<nav class="privacy-links" aria-label="Informations juridiques"><a href="/mentions-legales">Mentions légales</a><a href="/confidentialite">Confidentialité</a><a href="/cookies">Cookies</a><button type="button" data-privacy-open>Gérer mes cookies</button><button type="button" id="ppqAccessibilityOpen" aria-haspopup="dialog">Accessibilité : non conforme</button><a id="bugReportLink" href="/report-bug" hidden>Reporter un bug</a></nav><div aria-label="Version du site" style="width:100%;text-align:center;font-size:var(--fs-12);opacity:.9;padding:8px 0 0;letter-spacing:.03em">Version 0.5.97 · Bêta</div></footer>
+<nav class="privacy-links" aria-label="Informations juridiques"><a href="/mentions-legales">Mentions légales</a><a href="/confidentialite">Confidentialité</a><a href="/cookies">Cookies</a><button type="button" data-privacy-open>Gérer mes cookies</button><button type="button" id="ppqAccessibilityOpen" aria-haspopup="dialog">Accessibilité : non conforme</button><a id="bugReportLink" href="/report-bug" hidden>Reporter un bug</a></nav><div aria-label="Version du site" style="width:100%;text-align:center;font-size:var(--fs-12);opacity:.9;padding:8px 0 0;letter-spacing:.03em">Version 0.6.0 · Bêta</div></footer>
 <div aria-label="Photo agrandie" hidden="" id="lb" role="dialog"><img alt=""><button class="btn small primary" id="lbClose" type="button">Fermer</button></img></div>
 <div hidden="" id="toast" role="status"></div>
 <script id="ppq-session-renewal-343">(()=>{
@@ -1729,7 +1729,7 @@ dialog#ccViPopup{width:min(310px,calc(100vw - 32px));padding:14px;}
 (()=>{const header=document.querySelector('header.site');if(!header)return;
 const ctxs=[['v-accueil','.hero-actions a[href="/reservation"]','.home-final .home-cta'],['v-initiation','.price-hero a.btn.primary[href="/reservation"]',null,true]].map(([id,o,f,compact])=>{const page=document.getElementById(id);return {page,original:page?.querySelector(o),finalCta:f?page?.querySelector(f):null,compact:!!compact}}).filter(c=>c.page&&c.original);if(!ctxs.length)return;
 const floating=document.createElement('a');floating.id='homeBookingFloating';floating.tabIndex=-1;floating.setAttribute('aria-hidden','true');document.body.append(floating);
-let pending=false,stuck=false,cur=null,back=null;const T='width .28s cubic-bezier(.2,0,0,1), left .28s cubic-bezier(.2,0,0,1)';const tr=v=>floating.style.setProperty('transition',v,'important');
+let pending=false,stuck=false,cur=null,back=null;const T='width .28s cubic-bezier(.2,0,0,1), left .28s cubic-bezier(.2,0,0,1)';const B='background-color .25s,color .25s,border-color .25s,box-shadow .3s,translate .3s';const tr=v=>floating.style.setProperty('transition',v==='none'?B:v+','+B,'important');
 const natW=()=>{const w=floating.style.width;floating.style.width='max-content';const n=floating.getBoundingClientRect().width;floating.style.width=w;return Math.ceil(n);};
 const endBack=()=>{if(!back)return;clearTimeout(back.t);const o=back.o;back=null;tr('none');stuck=false;floating.classList.remove('is-visible');floating.tabIndex=-1;floating.setAttribute('aria-hidden','true');o.style.visibility='';};
 const sync=c=>{floating.className=c.original.className;floating.href=c.original.getAttribute('href');floating.textContent=c.original.textContent;};
@@ -2075,11 +2075,7 @@ document.addEventListener('click',function(e){
 @keyframes ppqHero{from{opacity:0;transform:translateY(24px)}to{opacity:1;transform:translateY(0)}}
 .ppq-reveal-now{animation:ppqReveal .85s cubic-bezier(.16,1,.3,1) both;animation-delay:var(--ppq-delay,0ms)}
 .ppq-hero-now{animation:ppqHero .95s cubic-bezier(.16,1,.3,1) both;animation-delay:var(--ppq-delay,0ms)}
-.ppq-public-animated .btn{transition:background-color .25s,color .25s,border-color .25s,box-shadow .3s,translate .3s}
 @media(hover:hover) and (pointer:fine){
-.ppq-public-animated .btn:hover{translate:0 -3px}
-#ppqPublicNav a.cta{transition:background-color .25s,translate .3s}
-#ppqPublicNav a.cta:hover{translate:0 -3px}
 html:not(.ppq-public-mobile) #ppqPublicNav{padding-top:4px;margin-top:-4px}
 .ppq-public-animated :is(.home-route,.machine-card,.tariff-card,.home-news-grid>*,.media-video-card){transition:translate .35s ease,box-shadow .35s ease}
 .ppq-public-animated :is(.home-route,.machine-card,.tariff-card,.home-news-grid>*,.media-video-card):hover{translate:0 -6px;box-shadow:0 15px 32px color-mix(in srgb,var(--md-on-surface-blue) 14.1%,transparent)}
@@ -3180,7 +3176,6 @@ html.ppq-checkout-mobile main{padding-top:0!important;padding-bottom:0!important
   box-shadow:0 4px 14px color-mix(in srgb,var(--md-on-surface-blue) 5%,transparent);
   font-weight:600;
 }
-#ppqBoardPage .board-toolbar .btn:hover,
 #ppqBoardPage #boardAircraftFilter:hover{transform:translateY(-1px)}
 #ppqBoardPage #boardPrev,
 #ppqBoardPage #boardNext{
@@ -4890,7 +4885,25 @@ html body:not(#ppq0):not(#ppq1):not(#ppq2):not(#ppq3):not(#ppq4):not(#ppq5):not(
 #libSection.ppq-workspace-expanded #workspace #memberHome #memberLatestDocument{flex:1 1 0;min-height:0;overflow:auto;}
 }
 </style>
-<style id="ppq-givav-sync">.board-givav-panel{margin-top:16px;padding:14px;border:1px solid #d5e0e9;border-radius:12px;background:var(--md-surface,#fff);display:grid;gap:12px}.board-givav-panel h4,.board-givav-panel p{margin:0}.board-givav-panel dl{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:8px;margin:10px 0}.board-givav-panel dd{margin:0;overflow-wrap:anywhere;font-weight:600}.board-givav-panel dt{color:var(--md-on-surface-variant,#526779)}.board-givav-panel label{display:grid;gap:6px}.board-givav-panel label.board-givav-confirm{display:flex;align-items:flex-start;gap:8px;margin:12px 0}.board-givav-confirm input{width:auto!important;flex:none;margin-top:3px}.board-givav-status{color:var(--md-primary,#195e80);font-size:.83rem;font-weight:600}.board-givav-panel input[type=number]{max-width:180px}</style></body></html>
+<style id="ppq-givav-sync">.board-givav-panel{margin-top:16px;padding:14px;border:1px solid #d5e0e9;border-radius:12px;background:var(--md-surface,#fff);display:grid;gap:12px}.board-givav-panel h4,.board-givav-panel p{margin:0}.board-givav-panel dl{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:8px;margin:10px 0}.board-givav-panel dd{margin:0;overflow-wrap:anywhere;font-weight:600}.board-givav-panel dt{color:var(--md-on-surface-variant,#526779)}.board-givav-panel label{display:grid;gap:6px}.board-givav-panel label.board-givav-confirm{display:flex;align-items:flex-start;gap:8px;margin:12px 0}.board-givav-confirm input{width:auto!important;flex:none;margin-top:3px}.board-givav-status{color:var(--md-primary,#195e80);font-size:.83rem;font-weight:600}.board-givav-panel input[type=number]{max-width:180px}</style><style id="ppq-buttons-600">
+/* 0.6.0 : réglage unique des boutons. Tout bouton monte de 3 px en 0,3 s ; onglets et flèches changent seulement de couleur. */
+html body:not(#ppq0):not(#ppq1):not(#ppq2):not(#ppq3):not(#ppq4):not(#ppq5):not(#ppq6) :is(.btn,header.site #ppqPublicNav a.cta,#homeBookingFloating,.ppq-consent button:not(.privacy-links button),.consent-placeholder button,.bp-nav button,.wg-nav button,#clicClacRoot :is(.cc-button,.cc-arrow),#v-meteo :is(#wxtabs,.wxbriefnav)>button,.sj button.sj-btn){transition:background-color .25s,color .25s,border-color .25s,box-shadow .3s,translate .3s!important}
+html body:not(#ppq0):not(#ppq1):not(#ppq2):not(#ppq3):not(#ppq4):not(#ppq5):not(#ppq6) :is(#clicClacRoot :is(.cc-button,.cc-arrow),#v-meteo :is(#wxtabs,.wxbriefnav)>button,.consent-placeholder button){border-radius:10px!important}
+html:not(.ppq-public-mobile) body:not(#ppq0):not(#ppq1):not(#ppq2):not(#ppq3):not(#ppq4):not(#ppq5):not(#ppq6) header.site #ppqPublicNav a.cta{border-radius:10px!important}
+@media(hover:hover) and (pointer:fine){
+@media(prefers-reduced-motion:no-preference){html body:not(#ppq0):not(#ppq1):not(#ppq2):not(#ppq3):not(#ppq4):not(#ppq5):not(#ppq6) :is(.btn,header.site #ppqPublicNav a.cta,#homeBookingFloating,.ppq-consent button:not(.privacy-links button),.consent-placeholder button,.bp-nav button,.wg-nav button,#clicClacRoot :is(.cc-button,.cc-arrow),#v-meteo :is(#wxtabs,.wxbriefnav)>button,.sj button.sj-btn):not([aria-selected]:not(#myAccount),[aria-pressed],[role=tab],[data-ppq-arrow],.cc-arrow,.cc-tab,.stage-grid-action,:is(.pd-tabs,.log-tabs,.board-tabs,.ppq-news-tabs,.ppq-profile-tabs,.stage-overview-filters,.stage-work-tabs,.cc-tabs,#wxtabs,.stage-more-menu)>*):hover:not(:disabled){translate:0 -3px}}
+html body:not(#ppq0):not(#ppq1):not(#ppq2):not(#ppq3):not(#ppq4):not(#ppq5):not(#ppq6) :is(#clicClacRoot :is(.cc-button:not(.cc-primary),.cc-arrow),#v-meteo #wxtabs>button,.sj button.sj-btn):not([aria-pressed=true],[aria-selected=true],.active,.selected,.primary):hover:not(:disabled){background:var(--md-background)!important;border-color:var(--md-outline-variant)!important}
+html body:not(#ppq0):not(#ppq1):not(#ppq2):not(#ppq3):not(#ppq4):not(#ppq5):not(#ppq6) :is(#clicClacRoot .cc-primary,#v-meteo .wxbriefnav>button):hover:not(:disabled){background:var(--md-primary-dark)!important;border-color:var(--md-primary-dark)!important}
+}
+/* Espace membres sur ordi : 2 hauteurs, 40 px et 32 px (petits boutons) */
+@media(min-width:768px){
+html body:not(#ppq0):not(#ppq1):not(#ppq2):not(#ppq3):not(#ppq4):not(#ppq5):not(#ppq6) #workspace :is(.btn:not(.small),.cc-primary,#wxtabs>button,.wxbriefnav>button):not(#ppqBoardPage *,.stage-grid-action){min-height:40px!important}
+html body:not(#ppq0):not(#ppq1):not(#ppq2):not(#ppq3):not(#ppq4):not(#ppq5):not(#ppq6) #workspace :is(.btn.small,.cc-tab):not(#ppqBoardPage :not(#boardClose),.stage-grid-action){min-height:32px!important;box-sizing:border-box;padding-block:4px!important}
+html body:not(#ppq0):not(#ppq1):not(#ppq2):not(#ppq3):not(#ppq4):not(#ppq5):not(#ppq6) #libSection .member-account-buttons .btn{height:32px!important;min-height:32px!important;box-sizing:border-box!important}
+html body:not(#ppq0):not(#ppq1):not(#ppq2):not(#ppq3):not(#ppq4):not(#ppq5):not(#ppq6) #workspace :is(.log-tabs,.log-filters,.ppq-news-tabs,.ppq-profile-tabs,.stage-overview-filters,.stage-work-tabs,.stage-list-toolbar,.sj-bar)>.btn:not(#ppqBoardPage :not(#boardClose)){min-height:40px!important}
+html body:not(#ppq0):not(#ppq1):not(#ppq2):not(#ppq3):not(#ppq4):not(#ppq5):not(#ppq6) #v-meteo :is(#wxtabs,.wxbriefnav)>button{height:40px!important;min-height:40px!important;padding-block:0!important}
+}
+</style></body></html>
 
 
 
